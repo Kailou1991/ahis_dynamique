@@ -1,0 +1,65 @@
+{% extends '../base.html' %}
+{% load static %}
+{% block content %}
+<style>
+    .container {
+        display: flex;
+        flex-wrap: wrap;
+    }
+    .column {
+        flex: 1;
+        padding: 10px;
+        min-width: 300px;
+    }
+    .field {
+        margin-bottom: 10px;
+    }
+    .field strong {
+        display: block;
+        font-weight: bold;
+    }
+</style>
+<div class="container mt-4" style="margin-left: 20%;">
+    <h2 style="text-align: center; margin-left: 30%;">Détails de l'Infrastructure - {{ infrastructure.nom_infrastructure }}</h2>
+    <div class="card">
+        <div class="container">
+            <!-- Première colonne -->
+            <div class="column">
+                <div class="field"><strong>Type de Propriétaire:</strong> {{ infrastructure.type_proprietaire }}</div>
+                <div class="field"><strong>Type d'Infrastructure:</strong> {{ infrastructure.type_infrastructure }}</div>
+                <div class="field"><strong>État:</strong> {{ infrastructure.etat }}</div>
+                <div class="field"><strong>Date de Construction:</strong> {{ infrastructure.date_construction }}</div>
+                <div class="field"><strong>Capacité:</strong> {{ infrastructure.capacite }} {{ infrastructure.unite_capacite }}</div>
+                <div class="field"><strong>Latitude:</strong> {{ infrastructure.latitude }}</div>
+                <div class="field"><strong>Longitude:</strong> {{ infrastructure.longitude }}</div>
+                <div class="field"><strong>Date de Dernière Inspection:</strong> {{ infrastructure.date_derniere_inspection }}</div>
+                <div class="field"><strong>Responsable Inspection:</strong> {{ infrastructure.responsable_inspection }}</div>
+                <div class="field"><strong>Commentaires:</strong> {{ infrastructure.commentaires }}</div>
+            </div>
+            
+            <!-- Deuxième colonne -->
+            <div class="column">
+                <div class="field"><strong>Nom de l'Infrastructure:</strong> {{ infrastructure.nom_infrastructure }}</div>
+                <div class="field"><strong>Nom du Propriétaire:</strong> {{ infrastructure.nom_proprietaire }}</div>
+                <div class="field"><strong>Adresse du Propriétaire:</strong> {{ infrastructure.adrresse_proprietaire }}</div>
+                <div class="field"><strong>Grade du Propriétaire:</strong> {{ infrastructure.grade_proprietaire }}</div>
+                <div class="field"><strong>Autorisation d'Ouverture:</strong> {{ infrastructure.autorisation_ouverture }}</div>
+                <div class="field"><strong>Document d'Autorisation:</strong> {{ infrastructure.Document_autorisation_ouverture }}</div>
+                <div class="field"><strong>Date d'Ouverture:</strong> {{ infrastructure.date_ouverture }}</div>
+                <div class="field"><strong>Nombre d'Employés à la Création:</strong> {{ infrastructure.nbre_employer_creation }}</div>
+                <div class="field"><strong>Nombre d'Employés Actuels:</strong> {{ infrastructure.nbre_employer_actuelle }}</div>
+            </div>
+            
+            <!-- Troisième colonne -->
+            <div class="column">
+                <div class="field"><strong>Région:</strong> {{ infrastructure.region }}</div>
+                <div class="field"><strong>Département:</strong> {{ infrastructure.departement }}</div>
+                <div class="field"><strong>Commune:</strong> {{ infrastructure.commune }}</div>
+                <div class="field"><strong>Localité:</strong> {{ infrastructure.localite }}</div>
+            </div>
+        </div>
+
+        <a href="{% url 'insfrastructure_list' %}" class="btn btn-secondary" style="margin-bottom: 15%;">Retour à la liste</a>
+    </div>
+</div>
+{% endblock %}

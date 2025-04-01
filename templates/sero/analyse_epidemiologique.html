@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container" style="margin-left: 17%;">
+    <h1 class="text-center">Analyse Épidémiologique</h1>
+
+    <div class="row">
+        <div class="col-md-6">
+            <h3>Répartition des Prélèvements par Région</h3>
+            {% if graphs.region_histogram %}
+                <img src="data:image/png;base64,{{ graphs.region_histogram }}" class="img-fluid">
+            {% else %}
+                <p>Graphique non disponible.</p>
+            {% endif %}
+        </div>
+        <div class="col-md-6">
+            <h3>Répartition des Prélèvements par Commune</h3>
+            {{ region_commune_table|safe }}
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <h3>Taux de Positivité par Région</h3>
+            {% if graphs.positivity_region_histogram %}
+                <img src="data:image/png;base64,{{ graphs.positivity_region_histogram }}" class="img-fluid">
+            {% else %}
+                <p>Graphique non disponible.</p>
+            {% endif %}
+        </div>
+        <div class="col-md-6">
+            <h3>Taux de Positivité par Commune</h3>
+            {{ positivite_region_commune_table|safe }}
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <h3>Séroprévalence par Tranche d'Âge</h3>
+            {% if graphs.age_sepro_histogram %}
+                <img src="data:image/png;base64,{{ graphs.age_sepro_histogram }}" class="img-fluid">
+            {% else %}
+                <p>Graphique non disponible.</p>
+            {% endif %}
+        </div>
+        <div class="col-md-6">
+            <h3>Séroprévalence par Espèce</h3>
+            {{ age_sepro_table|safe }}
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <h3>Impact de la Vaccination sur la Séroconversion</h3>
+            {% if graphs.vaccination_sepro_histogram %}
+                <img src="data:image/png;base64,{{ graphs.vaccination_sepro_histogram }}" class="img-fluid">
+            {% else %}
+                <p>Graphique non disponible.</p>
+            {% endif %}
+        </div>
+        <div class="col-md-6">
+            <h3>Analyse des Prévalences Nationales</h3>
+            {{ national_table|safe }}
+        </div>
+    </div>
+</div>
+{% endblock %}

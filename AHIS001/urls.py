@@ -1,0 +1,31 @@
+from django.contrib import admin
+from django.urls import path, include
+from django.conf import settings
+from django.conf.urls.static import static
+from django.contrib.auth import views as auth_views
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path('', include('data_initialization.urls')),
+    path('accounts/', include('django.contrib.auth.urls')),  # Inclure les URL de gestion des utilisateurs
+    #path('api/foyer/', include('Foyer.urls')),
+    #path('api/chiffrevaccination/', include('ChiffreVaccination.urls')),
+    path('', include('ChiffreVaccination.urls')),
+    path('', include('ObjectifVaccination.urls')),
+    path('', include('Foyer.urls')),
+    path('', include('DeplacementAnimaux.urls')),
+    path('', include('Infrastructure.urls')),
+    path('', include('Personnel.urls')),
+    path('', include('produit.urls')),
+    path('', include('Document.urls')),
+    path('', include('gestion_resources.urls')),
+    path('', include('gestion_absences.urls')),
+    path('', include('Campagne.urls')),
+    
+   
+    
+]
+
+# Ajout de la gestion des fichiers statiques en mode développement
+if settings.DEBUG:
+    urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

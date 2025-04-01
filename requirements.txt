@@ -1,0 +1,25 @@
+pip install django --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install djangorestframework --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install django-multiselectfield --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install psycopg2-binary --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install requests --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install folium --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install matplotlib --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install openpyxl --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install pandas --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pid install seaborn --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install plotly --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install reportlab --trusted-host pypi.org --trusted-host files.pythonhosted.org
+
+pip install scipy --trusted-host pypi.org --trusted-host files.pythonhosted.org

@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container my-5" style="margin-left: 17%;">
+    <h1 class="mb-4">Tableau de Bord - mouvements d'Animaux</h1>
+
+    <!-- Formulaire de filtres -->
+    <form method="post" class="mb-4">
+        {% csrf_token %}
+        <div class="row g-3">
+            <!-- Filtre Espèce -->
+            <div class="col-md-2">
+                <label for="espece" class="form-label">Espèce</label>
+                <select class="form-control" name="espece" id="espece">
+                    <option value="">Toutes les espèces</option>
+                    {% for espece in especes %}
+                        <option value="{{ espece.id }}" {% if espece.id|stringformat:"s" == request.POST.espece %}selected{% endif %}>
+                            {{ espece.Espece }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Filtre Mode de Transport -->
+            <div class="col-md-2">
+                <label for="mode_de_transport" class="form-label">Mode de Transport</label>
+                <select class="form-control" name="mode_de_transport" id="mode_de_transport">
+                    <option value="">Tous les modes</option>
+                    {% for mode in mode_de_transport_choices %}
+                        <option value="{{ mode.0 }}" {% if mode.0 == request.POST.mode_de_transport %}selected{% endif %}>
+                            {{ mode.1 }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Filtres de Dates -->
+            <div class="col-md-2">
+                <label for="date_start" class="form-label">Date de début</label>
+                <input type="date" class="form-control" name="date_start" id="date_start" 
+                       value="{{ request.POST.date_start }}">
+            </div>
+            <div class="col-md-2">
+                <label for="date_end" class="form-label">Date de fin</label>
+                <input type="date" class="form-control" name="date_end" id="date_end" 
+                       value="{{ request.POST.date_end }}">
+            </div>
+
+            <!-- Boutons d'action -->
+            <div class="col-md-2" style="margin-top: 2.35%;">
+                <button type="submit" class="btn btn-primary">Filtrer</button>
+            </div>
+        </div>
+    </form>
+
+    <form method="get"  class="mb-4" action="{% url 'export_deplacement_animaux_xls' %}" style="margin-left: 37%; margin-top: -16%;">
+        <!-- Bouton de téléchargement Excel -->
+        <div class="col-md-3" style="margin-top: 3%;">
+            <button type="submit"  class="btn btn-danger" style="width: 120%; height: 50%;">Exporter sous format Excel</button>
+        </div>
+    </form>
+
+    <!-- Résultats et Statistiques -->
+
+    <div class="col-lg-2 col-3" style="margin-left: 4%;">
+    </br></br></br>
+        <div class="small-box bg-info">
+            <div class="inner btn btn-info">
+                <h3>{{ total_deplacements }}</h3>
+                <p>Total des mouvements</p>
+            </div>
+            <div class="icon">
+                <i class="fas fa-disease"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-2 col-3" style="margin-left: 4%;">
+    </br></br></br>
+        <div class="small-box bg-warning">
+            <div class="inner btn btn-primary">
+                <h3>{{ total_animaux }}</h3>
+                <p>Total des Animaux</p>
+            </div>
+            <div class="icon">
+                <i class="fas fa-disease"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-2 col-3" style="margin-left: 4%;">
+    </br></br></br>
+        <div class="small-box bg-success">
+            <div class="inner btn btn-success">
+                <h3>{{ moyenne_animaux|floatformat:2 }}</h3>
+                <p>Moyenne d'Animaux par mouvements</p>
+            </div>
+            <div class="icon">
+                <i class="fas fa-disease"></i>
+            </div>
+        </div>
+    </div>
+</br></br>
+    <div class="row mb-6" style="margin-left: 4%;">
+        <table id="liste_Vaccination" class="display fa-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Espèce</th>
+                    <th>Nombre d'Animaux</th>
+                    <th>Provenance</th>
+                    <th>Destination</th>
+                    <th>Mode de Transport</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for deplacement in derniers_deplacements %}
+                    <tr>
+                        <td>{{ deplacement.date_deplacement }}</td>
+                        <td>{{ deplacement.espece }}</td>
+                        <td>{{ deplacement.nbre_animaux }}</td>
+                        <td>{{ deplacement.provenance }}</td>
+                        <td>{{ deplacement.destination }}</td>
+                        <td>{{ deplacement.get_mode_de_transport_display }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+    </div>
+    
+    </br></br></br>
+    <div class="row mb-6" style="margin-left: 4%;">
+        <!-- Répartition des Modes de Transport -->
+        <div class="col-md-6">
+            {% if transport_chart %}
+                <img src="data:image/png;base64,{{ transport_chart }}" alt="Répartition des Modes de Transport" class="img-fluid">
+            {% else %}
+                <p class="text-muted">Aucune donnée disponible pour la répartition des modes de transport.</p>
+            {% endif %}
+        </div>
+    
+
+  
+</div>
+{% endblock %}

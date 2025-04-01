@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4" style="margin-left: 17%;">
+    <h2 class="mb-3">Uploader un fichier Excel</h2>
+
+    <form id="uploadForm" enctype="multipart/form-data" onsubmit="uploadFile(event)">
+        {% csrf_token %}
+        <div class="mb-3">
+            <input type="file" name="file" class="form-control" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Uploader</button>
+    </form>
+
+    <div id="message" class="mt-3"></div>
+</div>
+
+<script>
+    function uploadFile(event) {
+        event.preventDefault();
+        let formData = new FormData(document.getElementById("uploadForm"));
+
+        fetch("{% url 'upload_excel' %}", {
+            method: "POST",
+            body: formData,
+            headers: {
+                "X-CSRFToken": "{{ csrf_token }}"
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            let messageDiv = document.getElementById("message");
+            if (data.error) {
+                messageDiv.innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+            } else {
+                messageDiv.innerHTML = `<div class="alert alert-success">${data.message}</div>`;
+            }
+        })
+        .catch(error => console.error("Erreur :", error));
+    }
+</script>
+{% endblock %}

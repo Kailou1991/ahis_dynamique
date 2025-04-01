@@ -1,0 +1,55 @@
+{% extends '../base.html' %}
+{% load static %}
+{% load humanize %}
+{% block content %}
+<div class="container mt-4" style="margin-left: 17%;">
+    <h2 style="text-align: center;">Formulaire de gestion des Foyers de Maladie</h2>
+    <a href="{% url 'foyer_create' %}" class="btn btn-primary" style="margin-right: 2%;"> <i class="fa fa-circle"></i>Nouveau</a>
+    <table id="liste_Vaccination" class="display fa-table" style="width:150%">
+        <thead>
+            <tr>
+                <th>Date de rapportage</th>
+                <th>Maladie</th>
+                <th>Région</th>
+                <th>Commune</th>
+                <th>Localité</th>
+                <th>Resultat</th>
+                <th>Via KBT</th>
+                <th></th>
+                <th></th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for foyer in foyers %}
+            <tr>
+                <td>{{ foyer.date_rapportage|default:"Non disponible" }}</td>
+                <td>{{ foyer.maladie|default:"Non disponible" }}</td>
+                <td>{{ foyer.region|default:"Non disponible" }}</td>
+                 <td>{{ foyer.commune|default:"Non disponible" }}</td>
+                <td>{{ foyer.localite|default:"Non disponible" }}</td>
+                <td>{{ foyer.resultat_laboratoire|default:"Non disponible" }}</td>
+                <td>
+
+                    {% if foyer.chiffre_kbt %}
+                         Oui
+                    {% else %}
+                          Non
+                    {% endif %}
+                </td>
+                <td>
+                   
+                    <a href="{% url 'detail_foyer' foyer.id %}" class="btn btn-info"><i class="fa fa-table"></i>Détails</a>
+                </td>
+                <td>
+                    <a href="{% url 'foyer_update' foyer.id %}" class="btn btn-warning"><i class="fa fa-edit"></i>Modifier</a>
+                </td>
+                <td>
+                    <a href="{% url 'foyer_delete' foyer.id %}" class="btn btn-danger"><i class="fa fa-warning"></i>Supprimer</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

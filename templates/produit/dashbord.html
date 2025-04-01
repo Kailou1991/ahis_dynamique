@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<h2 class="text-center mb-4">Tableau de Bord produits Vétérinaires</h2>   
+
+<!-- Formulaire de filtrage -->
+<form method="post" class="needs-validation mt-4" novalidate style="margin-left: 20%;">
+    {% csrf_token %}
+    <div class="row align-items-end">
+        <div class="col-md-2">
+            <label for="id_annee">Année</label>
+            <select name="annee" class="form-control" id="id_annee">
+                <option value="">Sélectionner</option>
+                {% for periode in annees %}
+                <option value="{{ periode }}" {% if periode|stringformat:"s" == request.POST.annee %}selected{% endif %}>
+                    {{ periode }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label for="id_operation">Type d'opération</label>
+            <select name="operation" class="form-control" id="id_operation">
+                <option value="">Sélectionner</option>
+                <option value="DOTATION" {% if request.POST.operation == "DOTATION" %}selected{% endif %}>Dotation</option>
+                <option value="EXPORTATION" {% if request.POST.operation == "EXPORTATION" %}selected{% endif %}>Exportation</option>
+                <option value="IMPORTATION" {% if request.POST.operation == "IMPORTATION" %}selected{% endif %}>Importation</option>
+                <option value="FABRICATION" {% if request.POST.operation == "FABRICATION" %}selected{% endif %}>Fabrication</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary" style="width: 80%; margin-top: 12%;">Filtrer</button>
+        </div>
+    </div>
+</form>
+
+<br>
+
+<!-- Contenu du dashboard -->
+<div class="container mt-4" style="margin-left: 17%;">
+    <!-- Graphiques -->
+    <div class="row mt-4">
+        <div class="col-md-12 mb-4">
+            
+            <img src="data:image/png;base64,{{ graph_produits }}" class="img-fluid">
+        </div>
+    </div>
+
+    {% if request.POST.operation == "IMPORTATION" %}
+    <div class="row mt-4">
+        <div class="col-md-12 mb-4">
+            
+            <img src="data:image/png;base64,{{ graph_importations }}" class="img-fluid">
+        </div>
+    </div>
+    <div class="row mt-4">
+        <div class="col-md-12 mb-4">
+            <h4 class="text-center">Top 10 Produits Importés par Valeur Financière</h4>
+            <img src="data:image/png;base64,{{ graph_top_import }}" class="img-fluid">
+        </div>
+    </div>
+    
+    <div class="row mt-4">
+        <div class="col-md-12 mb-4">
+            
+            <img src="data:image/png;base64,{{ graph_import_struct }}" class="img-fluid">
+        </div>
+    </div>
+    {% endif %}
+
+    {% if request.POST.operation == "EXPORTATION" %}
+    <div class="row mt-4">
+        <div class="col-md-12 mb-4">
+           
+            <img src="data:image/png;base64,{{ graph_exportations }}" class="img-fluid">
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-md-12 mb-4">
+            <h4 class="text-center">Top 10 Produits Exportés par Valeur Financière</h4>
+            <img src="data:image/png;base64,{{ graph_top_export }}" class="img-fluid">
+        </div>
+    </div>
+    
+
+    <div class="row mt-4">
+        <div class="col-md-12 mb-4">
+            
+            <img src="data:image/png;base64,{{ graph_export_struct }}" class="img-fluid">
+        </div>
+    </div>
+    {% endif %}
+
+    {% if request.POST.operation == "FABRICATION"%}
+    <div class="row mt-4">
+        <div class="col-md-12 mb-4">
+            
+            <img src="data:image/png;base64,{{ graph_firmes }}" class="img-fluid">
+        </div>
+    </div>
+    {% endif %}
+
+    <br>
+
+    <!-- Tableaux -->
+
+    {% if request.POST.operation == "IMPORTATION" or not request.POST.operation %}
+    <h4>Importations</h4>
+    {{ tableau_importations | safe }}
+    {% endif %}
+
+    {% if request.POST.operation == "EXPORTATION" or not request.POST.operation %}
+    <h4>Exportations</h4>
+    
+    {{ tableau_exportations | safe }}
+    {% endif %}
+
+    <h4>Valeurs Financières</h4>
+    {{ tableau_valeurs_financieres | safe }}
+
+    {% if request.POST.operation == "FABRICATION" or not request.POST.operation %}
+    <h4>Produits par Firme de Fabrication</h4>
+    {{ tableau_firmes_fabrication | safe }}
+    {% endif %}
+
+    {% if request.POST.operation == "IMPORTATION" or not request.POST.operation %}
+    <h4>Produits par Structure Importatrice</h4>
+    {{ tableau_structures_importatrices | safe }}
+    {% endif %}
+
+    {% if request.POST.operation == "EXPORTATION" or not request.POST.operation %}
+    <h4>Produits par Structure Exportatrice</h4>
+    {{ tableau_structures_exportatrices | safe }}
+    {% endif %}
+
+</div>
+
+{% endblock %}

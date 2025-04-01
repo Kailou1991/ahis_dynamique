@@ -1,0 +1,109 @@
+{% extends "profil/system_admin.html" %}
+
+{% block content %}
+<div class="container mt-4" style="width: 60%; margin-left: 17%;">
+
+    <h2>Mettre à jour les paramètres KoboToolbox</h2>
+    {% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+    {% endif %}
+    <form method="post" class="mt-3">
+        {% csrf_token %}
+        <div class="mb-3">
+            {{ form.kobo_url.label_tag }}
+            {{ form.kobo_url }}
+            {% if form.kobo_url.errors %}
+                <div class="text-danger">{{ form.kobo_url.errors }}</div>
+            {% endif %}
+        </div>
+        
+        <div class="mb-3">
+            {{ form.token_form_vaccination.label_tag }}
+            {{ form.token_form_vaccination }}
+            {% if form.token_form_vaccination.errors %}
+                <div class="text-danger">{{ form.token_form_vaccination.errors }}</div>
+            {% endif %}
+        </div>
+        
+        <div class="mb-3">
+            {{ form.uid_form_vaccination.label_tag }}
+            {{ form.uid_form_vaccination }}
+            {% if form.uid_form_vaccination.errors %}
+                <div class="text-danger">{{ form.uid_form_vaccination.errors }}</div>
+            {% endif %}
+        </div>
+        
+        <div class="mb-3">
+            {{ form.uid_form_surveillance.label_tag }}
+            {{ form.uid_form_surveillance }}
+            {% if form.uid_form_surveillance.errors %}
+                <div class="text-danger">{{ form.uid_form_surveillance.errors }}</div>
+            {% endif %}
+        </div>
+        
+        <div class="mb-3">
+            {{ form.token_form_surveillance.label_tag }}
+            {{ form.token_form_surveillance }}
+            {% if form.token_form_surveillance.errors %}
+                <div class="text-danger">{{ form.token_form_surveillance.errors }}</div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            {{ form.uid_form_mobilite.label_tag }}
+            {{ form.uid_form_mobilite }}
+            {% if form.uid_form_mobilite.errors %}
+                <div class="text-danger">{{ form.uid_form_mobilite.errors }}</div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            {{ form.token_form_mobilite.label_tag }}
+            {{ form.token_form_mobilite }}
+            {% if form.token_form_mobilite.errors %}
+                <div class="text-danger">{{ form.token_form_mobilite.errors }}</div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            {{ form.uid_form_infrastructure.label_tag }}
+            {{ form.uid_form_infrastructure }}
+            {% if form.uid_form_infrastructure.errors %}
+                <div class="text-danger">{{ form.uid_form_infrastructure.errors }}</div>
+            {% endif %}
+        </div>
+        <div class="mb-3">
+            {{ form.token_form_infrastructure.label_tag }}
+            {{ form.token_form_infrastructure }}
+            {% if form.token_form_infrastructure.errors %}
+                <div class="text-danger">{{ form.token_form_infrastructure.errors }}</div>
+            {% endif %}
+        </div>
+        <div class="mb-3">
+            {{ form.token_form_objectif_vaccination.label_tag }}
+            {{ form.token_form_objectif_vaccination }}
+            {% if form.token_form_objectif_vaccination.errors %}
+                <div class="text-danger">{{ form.token_form_objectif_vaccination.errors }}</div>
+            {% endif %}
+        </div>
+        
+        <div class="mb-3">
+            {{ form.uid_form_objectif_vaccination.label_tag }}
+            {{ form.uid_form_objectif_vaccination }}
+            {% if form.uid_form_objectif_vaccination.errors %}
+            <div class="text-danger">{{ form.uid_form_objectif_vaccination.errors }}</div>
+            {% endif %}
+        </div>
+
+       
+
+
+
+
+
+        <button type="submit" class="btn btn-primary" style="margin-left: 40%; width: 20%; margin-top: 3%;">Mettre à jour</button>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends '../base.html' %}
+{% load static %}
+{% load humanize %}  <!-- Charger le module humanize -->
+
+{% block content %}
+<div class="container mt-4" style="margin-left: 20%;">
+    <h2 style="text-align: center;">Formulaire de gestion des Objectifs de Vaccination</h2>
+   
+         <div class="mb-3">
+            <a href="{% url 'objectif_vaccination_create' %}" class="btn btn-primary"><i class="fa fa-circle"></i>Nouveau</a>
+        </div>
+    <!-- Formulaire de sélection -->
+    </br></br>
+    <form method="post"  class="form-inline mb-4">
+        {% csrf_token %}
+        <label for="maladie">Maladie :</label>
+        <select name="maladie" id="maladie" class="form-control mx-2">
+            <option value="">Sélectionnez une maladie</option>
+            {% for maladie in maladies %}
+                <option value="{{ maladie.id }}" {% if selected_maladie == maladie.id|stringformat:"s" %}selected{% endif %}>{{ maladie.Maladie }}</option>
+            {% endfor %}
+        </select>
+        
+        <label for="campagne">Campagne :</label>
+        <select name="campagne" id="campagne" class="form-control mx-2">
+            <option value="">Sélectionnez une campagne</option>
+            {% for campagne in campagnes %}
+                <option value="{{ campagne.id }}" {% if selected_campagne == campagne.id|stringformat:"s" %}selected{% endif %}> {{ campagne.Campagne }}</option>
+            {% endfor %}
+        </select>
+        
+        <button type="submit" class="btn btn-primary mx-2">Filtrer</button>
+    </form>
+</br></br>
+    <!-- Table pour les objectifs de vaccination filtrés -->
+    <table id="liste_Vaccination" class="display fa-table" style="width:150%">
+        <thead>
+            <tr>
+                <th>Campagne</th>
+                <th>Effectif Eligible</th>
+                <th>Objectif</th>
+                <th>Espèce</th>
+                <th>Maladie</th>
+                <th>Région</th>
+                <th>Département</th>
+                <th>Commune</th>
+                <th>Détails</th>
+                <th>Modification</th>
+                <th>Suppression</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for objectif in objectifs %}
+            <tr>
+                <td>{{ objectif.campagne.Campagne }}</td>
+                <td>{{ objectif.effectif_eligible|intcomma }}</td>
+                <td>{{ objectif.objectif|intcomma }}</td>
+                <td>{{ objectif.espece }}</td>
+                <td>{{ objectif.maladie.Maladie }}</td>
+                <td>{{ objectif.region }}</td>
+                <td>{{ objectif.departement }}</td>
+                <td>{{ objectif.commune }}</td>
+                <td>
+                    <a href="{% url 'detail_objectif_vaccination' objectif.pk %}" class="btn btn-info btn-sm"><i class="fa fa-table"></i>Détails</a>
+                   </td>
+                   
+                   <td>
+                    {% if objectif.campagne.Campagne|cut:" " == campagne_id_max|cut:" " %}
+                        <a href="{% url 'objectif_vaccination_update' objectif.pk %}" class="btn btn-warning btn-sm">
+                            <i class="fa fa-edit"></i> Modifier
+                        </a>
+                    {% else %}
+                        <a href="#" class="btn btn-warning btn-sm" title="Impossible de modifier cet enregistrement, campagne déjà clôturée">
+                            <i class="fa fa-edit"></i> Modifier
+                        </a>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if objectif.campagne.Campagne|cut:" " == campagne_id_max|cut:" "  %}
+                        <a href="{% url 'objectif_vaccination_delete' objectif.pk %}" class="btn btn-danger btn-sm">
+                            <i class="fa fa-warning"></i> Supprimer
+                        </a>
+                    {% else %}
+                        <a href="#" class="btn btn-danger btn-sm" title="Impossible de supprimer cet enregistrement, campagne déjà clôturée">
+                            <i class="fa fa-warning"></i> Supprimer
+                        </a>
+                    {% endif %}
+                </td>
+                   
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr>
+                <th>Total</th>
+                <th>{{ total_effectif_eligible|intcomma }}</th>
+                <th>{{ total_objectif|intcomma }}</th>
+                <th colspan="5"></th>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+{% endblock %}

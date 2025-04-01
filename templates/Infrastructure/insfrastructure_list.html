@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4" style="margin-left: 20%;">
+    <h2 style="text-align: center;">Formulaire de gestion des Infrastructures Vétérinaires</h2>
+    <a href="{% url 'create_insfrastructure' %}" class="btn btn-primary mb-3"> <i class="fa fa-circle"></i>Nouvelle</a>
+    <table id="liste_Vaccination" class="display fa-table" style="width:150%">
+        <thead>
+            <tr>
+                <th>Type</th>
+                <th>Nature</th>
+                <th>Région</th>
+                <th>Localité</th>
+                <th>État</th>
+                <th>Détails</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for infrastructure in infrastructures %}
+            <tr>
+                <td>{{ infrastructure.type_proprietaire }}</td>
+                <td>{{ infrastructure.type_infrastructure }}</td>
+                <td>{{ infrastructure.region}}</td>
+                <td>{{ infrastructure.localite }}</td>
+                <td>{{ infrastructure.etat }}</td>
+                <td>
+                    <a href="{% url 'detail_insfrastructure' infrastructure.pk %}" class="btn btn-info btn-sm"><i class="fa fa-table"></i>Détails</a>
+                </td>
+                <td>
+                    <a href="{% url 'update_insfrastructure' infrastructure.pk %}" class="btn btn-warning btn-sm"><i class="fa fa-edit"></i>Modifier</a>
+                    <a href="{% url 'delete_insfrastructure' infrastructure.pk %}" class="btn btn-danger btn-sm"><i class="fa fa-warning"></i>Supprimer</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

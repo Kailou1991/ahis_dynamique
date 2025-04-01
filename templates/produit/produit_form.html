@@ -1,0 +1,24 @@
+
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4" style="width: 60%; margin-left: 17%;">
+    <h2>{% if form.instance.pk %}Modification d'un produit{% else %}Créer un nouveau produit {% endif %}</h2>
+<form id="addProduitForm" method="post">
+    {% csrf_token %}
+    
+    {% for field in form %}
+    
+    <div class="form-group" id="{{ field.name }}-field">
+        <div class="d-flex align-items-center">
+            {{ field.label_tag }}
+            {{ field }}
+        </div>
+        {{ field.errors }}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-success">Ajouter</button>
+</form>
+    </div>
+
+{% endblock %}

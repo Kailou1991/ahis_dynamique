@@ -1,0 +1,56 @@
+{% extends '../base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4" style="margin-left: 20%;">
+    <h2>Confirmer la Suppression de l'Objectif de Vaccination</h2>
+    
+    <p style="color: red;">Êtes-vous sûr de vouloir supprimer cet objectif de vaccination :</p>
+    
+    <table class="table table-bordered">
+        <tr>
+            <th>ID</th>
+            <td>{{ objectif.id }}</td>
+        </tr>
+        <tr>
+            <th>Campagne</th>
+            <td>{{ objectif.campagne }}</td>
+        </tr>
+        <tr>
+            <th>Effectif Éligible</th>
+            <td>{{ objectif.effectif_eligible }}</td>
+        </tr>
+        <tr>
+            <th>Objectif</th>
+            <td>{{ objectif.objectif }}</td>
+        </tr>
+        <tr>
+            <th>Espèce</th>
+            <td>{{ objectif.espece }}</td>
+        </tr>
+        <tr>
+            <th>Maladie</th>
+            <td>{{ objectif.maladie }}</td>
+        </tr>
+        <tr>
+            <th>Région</th>
+            <td>{{ objectif.region }}</td>
+        </tr>
+        <tr>
+            <th>Département</th>
+            <td>{{ objectif.departement }}</td>
+        </tr>
+        <tr>
+            <th>Commune</th>
+            <td>{{ objectif.commune }}</td>
+        </tr>
+    </table>
+
+    <form method="POST">
+        {% csrf_token %}
+        <center><button type="submit" class="btn btn-danger" style="margin-left: 20%; width: 20%;height: 40%;">Supprimer</button>
+        <a href="{% url 'objectif_vaccination_list' %}" class="btn btn-success" style="width: 20%;">Annuler</a>
+        </center>
+</form>
+</div>
+{% endblock %}

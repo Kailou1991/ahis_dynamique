@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4" style="margin-left: 20%;">
+    <h2 class="text-center mb-4">Exportation sous format excel des chiffres de Vaccinations</h2>
+
+    <!-- Formulaire de filtrage -->
+    <form method="post" action="{% url 'vaccination_export' %}" class="needs-validation mt-4" novalidate>
+        {% csrf_token %}
+        <div class="row align-items-end">
+
+            <!-- Campagne -->
+            <div class="col-md-2">
+                <label for="id_campagne">Campagne</label>
+                <select name="campagne" class="form-control" id="id_campagne">
+                    <option value="">Toutes</option>
+                    {% for campagne in campagnes %}
+                    <option value="{{ campagne.id }}" {% if campagne.id|stringformat:"s" == campagne_id %}selected{% endif %}>
+                        {{ campagne.Campagne }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Région -->
+            <div class="col-md-2">
+                <label for="id_region">Région</label>
+                <select name="region" class="form-control" id="id_region">
+                    <option value="">Toutes</option>
+                    {% for region in regions %}
+                    <option value="{{ region.id }}" {% if region.id|stringformat:"s" == region_id %}selected{% endif %}>
+                        {{ region.Nom }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Bouton de validation -->
+            <div class="col-md-3" style="margin-top: 2.35%;">
+                <button type="submit" class="btn btn-success">Exporter</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}

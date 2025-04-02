@@ -8,6 +8,8 @@ from .views import (
     get_communes,
     detail_objectif_vaccination,
     get_maladies,
+    importer_objectifs_excel,
+    telecharger_modele_objectif
 )
 
 urlpatterns = [
@@ -20,4 +22,7 @@ urlpatterns = [
     path('nouveau/get_departements/', get_departements, name='get_departements'),
     path('nouveau/get_communes/', get_communes, name='get_communes'),
     path('nouveau/get_maladies/', get_maladies, name='get_maladies'),
+    # Routes pour import/export Excel
+    path('import-excel/', importer_objectifs_excel, name='importer_objectifs_excel'),
+    path('telecharger-modele/', telecharger_modele_objectif, name='telecharger_modele_objectif'),
 ]

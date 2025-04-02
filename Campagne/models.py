@@ -7,13 +7,13 @@ class Campagne(models.Model):
         ('ciblee', 'Ciblée'),
     ]
 
-    Campagne = models.CharField(max_length=100)
-    statut = models.BooleanField(default=True)
-    type_campagne = models.CharField(max_length=10, choices=TYPE_CAMPAGNE_CHOICES, default='masse')
+    Campagne = models.CharField("Période de la campagne", max_length=100)  # ex : 2023-2024
+    statut = models.BooleanField("Campagne active", default=True)
+    type_campagne = models.CharField("Type de campagne", max_length=10, choices=TYPE_CAMPAGNE_CHOICES, default='masse')
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
-        unique_together = ('Campagne', 'type_campagne')  # Empêche les doublons sur la même période + type
+        unique_together = ('Campagne', 'type_campagne')
         verbose_name = "Campagne"
         verbose_name_plural = "Campagnes"
 

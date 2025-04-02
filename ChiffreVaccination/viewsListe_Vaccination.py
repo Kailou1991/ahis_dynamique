@@ -79,7 +79,7 @@ def list_chiffre_vaccination(request):
         'total_vaccine': totals['total_vaccine'],
         'total_marked': totals['total_marked'],
         'maladies': maladies,
-        'campagnes': Campagne.objects.values("id", "Campagne"),  # ✅ Récupération minimale
+        'campagnes': Campagne.objects.values("id", "Campagne","type_campagne"),  # ✅ Récupération minimale
         'selected_maladie': selected_maladie,
         'selected_campagne': selected_campagne,
         'campagne_id_max': campagne_id_max,

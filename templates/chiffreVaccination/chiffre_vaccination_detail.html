@@ -2,61 +2,108 @@
 
 {% block content %}
 <div class="container mt-4" style="margin-left: 20%;">
-    <h2>Détails de la Vaccination</h2>
-    <dl class="card">
-        <dt class="col-sm-3">ID</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.id }}</dd>
+    <h2 class="text-center mb-4">Détails de la Vaccination</h2>
 
-        <dt class="col-sm-3">Campagne</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.campagne }}</dd>
+    <div class="card shadow-sm">
+        <div class="card-body">
 
-        <dt class="col-sm-3">Date de Vaccination</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.date_vaccination }}</dd>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">ID</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.id }}</div>
+            </div>
 
-        <dt class="col-sm-3">Maladie</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.maladie }}</dd>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Campagne</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.campagne }}</div>
+            </div>
 
-        <dt class="col-sm-3">Espèce</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.espece }}</dd>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Type de Campagne</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.campagne.get_type_campagne_display }}</div>
+            </div>
 
-        <dt class="col-sm-3">Effectif Vacciné</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.effectif_vacciné }}</dd> 
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Date de Vaccination</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.date_vaccination|date:"j F Y" }}</div>
+            </div>
 
-        {% if chiffres_vaccination.maladie|stringformat:"s" == 'PPR' %}
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Maladie</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.maladie }}</div>
+            </div>
 
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Espèce</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.espece }}</div>
+            </div>
 
-        <dt class="col-sm-3">Effectif Marqué</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.effectif_marqué }}</dd>
-        <dt class="col-sm-3">Dose PPR Perdue</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.doses_perdus_PPR }}</dd>
-        {% elif chiffres_vaccination.maladie|stringformat:"s" == 'PPCB' %}
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Effectif Vacciné</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.effectif_vacciné }}</div>
+            </div>
 
-        <dt class="col-sm-3">Dose PPCB Perdue</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.doses_perdus_PPCB }}</dd>
-        {% endif %}
-        
-        <dt class="col-sm-3">Equipe</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.code_equipe }}</dd>
+            {% if chiffres_vaccination.maladie|stringformat:"s" == "PPR" %}
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Effectif Marqué</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.effectif_marqué }}</div>
+            </div>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Dose PPR Perdue</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.doses_perdus_PPR }}</div>
+            </div>
+            {% elif chiffres_vaccination.maladie|stringformat:"s" == "PPCB" %}
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Dose PPCB Perdue</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.doses_perdus_PPCB }}</div>
+            </div>
+            {% endif %}
 
-        <dt class="col-sm-3">Région</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.region }}</dd>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Équipe</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.code_equipe }}</div>
+            </div>
 
-        <dt class="col-sm-3">Département</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.departement }}</dd>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Type d'Équipe</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.get_type_equipe_display }}</div>
+            </div>
 
-        <dt class="col-sm-3">Commune</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.commune }}</dd>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Région</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.region }}</div>
+            </div>
 
-        <dt class="col-sm-3">Date de Création</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.created_date }}</dd>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Département</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.departement }}</div>
+            </div>
 
-        <dt class="col-sm-3">Date de Dernière Mise à Jour</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.updated_date }}</dd>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Commune</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.commune }}</div>
+            </div>
 
-        <dt class="col-sm-3">Chiffre KBT</dt>
-        <dd class="col-sm-9">{{ chiffres_vaccination.chiffre_kbt|yesno:"Oui,Non" }}</dd>
-    </dl>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Date de Création</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.created_date|date:"j F Y H:i" }}</div>
+            </div>
 
-    <a href="{% url 'list_chiffre_vaccination' %}" class="btn btn-secondary">Retour à la liste</a>
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Dernière Mise à Jour</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.updated_date|date:"j F Y H:i" }}</div>
+            </div>
+
+            <div class="row mb-2">
+                <div class="col-sm-4 font-weight-bold">Chiffre KBT</div>
+                <div class="col-sm-8">{{ chiffres_vaccination.chiffre_kbt|yesno:"Oui,Non" }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <a href="{% url 'list_chiffre_vaccination' %}" class="btn btn-secondary">
+            <i class="fa fa-arrow-left"></i> Retour à la liste
+        </a>
+    </div>
 </div>
 {% endblock %}

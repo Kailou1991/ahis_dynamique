@@ -7,7 +7,7 @@
 <div class="container mt-4" style="margin-left: 20%;">
     <h2 style="text-align: center;">Formulaire de gestion des Chiffres de Vaccination</h2>
     <div class="mb-3">
-        <a href="{% url 'ajouter_chiffre_vaccination' %}" class="btn btn-primary"><i class="fa fa-circle"></i>Nouveau</a>
+        <a href="{% url 'ajouter_chiffre_vaccination' %}" class="btn btn-primary"><i class="fa fa-plus"></i>Nouveau</a>
     </div>
 
     <!-- Formulaire de sélection -->
@@ -37,13 +37,13 @@
         <thead>
             <tr>
                 <th>Campagne</th>
+                <th>TypeCampagne</th>
                 <th>Maladies</th>
                 <th>Espèces</th>
                 <th>Vaccinés</th>
                 <th>Marqués</th>
                 <th>Régions</th>
-                <th>Départements</th>
-                <th>Communes</th>
+                
                 <th>Via KBT</th>
                 <th>Détails</th>
                 <th>Modifier</th>
@@ -54,18 +54,17 @@
             {% for item in chiffres_vaccination %}
             <tr>
                 <td>{{ item.campagne }}</td>
+                <td>{{ item.campagne.type_campagne }}</td>
                 <td>{{ item.maladie }}</td>
                 <td>{{ item.espece }}</td>
                 <td>{{ item.effectif_vacciné|intcomma }}</td>
                 <td>{{ item.effectif_marqué|intcomma }}</td>
                 <td>{{ item.region }}</td>
-                <td>{{ item.departement }}</td>
-                <td>{{ item.commune }}</td>
                 <td>{% if item.idkobo %}Oui{% else %}Non{% endif %}</td>
                 <td><a href="{% url 'detail_chiffre_vaccination' item.pk %}" class="btn btn-info btn-sm"><i class="fa fa-table"></i>Détails</a></td>
                
                 <td>
-                    {% if item.campagne|cut:" " == campagne_id_max|cut:" " %}
+                    {% if item.campagne.statut %}
                         <a href="{% url 'update_chiffre_vaccination' item.pk %}" class="btn btn-warning btn-sm">
                             <i class="fa fa-edit"></i> Modifier
                         </a>
@@ -76,7 +75,7 @@
                     {% endif %}
                 </td>
                 <td>
-                    {% if item.campagne|cut:" " == campagne_id_max|cut:" "  %}
+                    {% if item.campagne.statut %}
                         <a href="{% url 'delete_chiffre_vaccination' item.pk %}" class="btn btn-danger btn-sm">
                             <i class="fa fa-warning"></i> Supprimer
                         </a>

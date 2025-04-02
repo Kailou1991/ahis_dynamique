@@ -95,7 +95,17 @@
             </div>
         </div>
     </div>
-
+    <div class="col-md-3">
+        <div class="small-box bg-success">
+            <div class="inner btn btn-success" style="width:auto">
+                <h3>{{ taux_couverture|floatformat:2 }}%</h3>
+                <p>Taux de Couverture Vaccinale</p>
+            </div>
+            <div class="icon">
+                <i class="fas fa-disease"></i>
+            </div>
+        </div>
+    </div>
     <div class="col-md-3">
         <div class="small-box bg-primary">
             <div class="inner btn btn-primary" style="width:auto">
@@ -114,6 +124,18 @@
                 <div class="inner btn btn-info" style="width:auto">
                     <h3>{{ total_vaccine|intcomma }}</h3>
                     <p>Total vacciné</p>
+                </div>
+                <div class="icon">
+                    <i class="fas fa-disease"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="small-box bg-danger">
+                <div class="inner btn btn-danger" style="width:auto">
+                    <h3>{{ ecart_vaccination|intcomma }}</h3>
+                    <p>Ecart de réalisation</p>
                 </div>
                 <div class="icon">
                     <i class="fas fa-disease"></i>
@@ -266,13 +288,12 @@
                     <tr>
                         <th>Campagne</th>
                         <th>Maladie</th>
-                        <th>Espèce</th>
                         <th>Département</th>
                         <th>Équipe</th>
-                        <th>Effectif Vacciné</th>
+                        <th>Vaccinés</th>
                         {% if nommaladie.Maladie == 'PPR' %}
-                        <th>Effectif Marqué</th>
-                        <th>Doses Perdues (PPR)</th>
+                        <th>Marqués</th>
+                        <th>DosesPerdues (PPR)</th>
                         {% endif %}
 
                         <th>Nombre d'Éleveurs</th>
@@ -286,7 +307,6 @@
                         <tr>
                             <td>{{ row.Campagne }}</td>
                             <td>{{ row.Maladie }}</td>
-                            <td>{{ row.Espèce }}</td>
                             <td>{{ row.Département }}</td>
                             <td>{{ row.Équipe }}</td>
                             <td>{{ row.EffectifVaccine }}</td>

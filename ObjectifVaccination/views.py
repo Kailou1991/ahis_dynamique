@@ -16,7 +16,108 @@ from .models import ObjectifVaccination, Maladie, Campagne
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.db.models import Subquery, OuterRef
 from django.core.exceptions import ObjectDoesNotExist
+import io
+import pandas as pd
+from django.http import HttpResponse
+from django.shortcuts import redirect
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from .models import ObjectifVaccination
+from Region.models import Region
+from Departement.models import Departement
+from Commune.models import Commune
+from Espece.models import Espece
+from Maladie.models import Maladie
+from Campagne.models import Campagne
 
+@login_required
+def telecharger_modele_objectif(request):
+    output = io.BytesIO()
+    columns = ["Campagne", "Type_Campagne", "Effectif_Eligible", "Objectif", "Espece", "Maladie", "Region", "Departement", "Commune"]
+    df = pd.DataFrame(columns=columns)
+    df.to_excel(output, index=False)
+    output.seek(0)
+
+    response = HttpResponse(output.read(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename=modele_objectif_vaccination.xlsx'
+    return response
+
+
+@login_required
+def importer_objectifs_excel(request):
+    if request.method == "POST" and request.FILES.get("excel_file"):
+        excel_file = request.FILES["excel_file"]
+
+        try:
+            df = pd.read_excel(excel_file)
+        except Exception as e:
+            messages.error(request, f"Erreur de lecture du fichier : {e}")
+            return redirect('objectif_vaccination_list')
+
+        # Vérification des colonnes attendues
+        colonnes_attendues = {
+            "Campagne", "Type_Campagne", "Effectif_Eligible", "Objectif",
+            "Espece", "Maladie", "Region", "Departement", "Commune"
+        }
+
+        colonnes_fichier = set(df.columns.str.strip())  # Trim les noms de colonnes
+        colonnes_manquantes = colonnes_attendues - colonnes_fichier
+
+        if colonnes_manquantes:
+            messages.error(
+                request,
+                f"Le fichier Excel est invalide. Colonnes manquantes : {', '.join(colonnes_manquantes)}"
+            )
+            return redirect('objectif_vaccination_list')
+
+        # Traitement des lignes
+        for _, row in df.iterrows():
+            campagne, _ = Campagne.objects.get_or_create(
+                Campagne__iexact=row["Campagne"].strip(),
+                defaults={"Campagne": row["Campagne"], "type_campagne": row["Type_Campagne"]}
+            )
+            espece, _ = Espece.objects.get_or_create(
+                Espece__iexact=row["Espece"].strip(),
+                defaults={"Espece": row["Espece"]}
+            )
+            maladie, _ = Maladie.objects.get_or_create(
+                Maladie__iexact=row["Maladie"].strip(),
+                defaults={"Maladie": row["Maladie"]}
+            )
+            region, _ = Region.objects.get_or_create(
+                Nom__iexact=row["Region"].strip(),
+                defaults={"Nom": row["Region"]}
+            )
+            departement, _ = Departement.objects.get_or_create(
+                Nom__iexact=row["Departement"].strip(),
+                Region=region,
+                defaults={"Nom": row["Departement"], "Region": region}
+            )
+            commune, _ = Commune.objects.get_or_create(
+                Nom__iexact=row["Commune"].strip(),
+                DepartementID=departement,
+                defaults={"Nom": row["Commune"], "DepartementID": departement}
+            )
+
+            ObjectifVaccination.objects.update_or_create(
+                campagne=campagne,
+                espece=espece,
+                maladie=maladie,
+                region=region,
+                departement=departement,
+                commune=commune,
+                defaults={
+                    "effectif_eligible": int(row["Effectif_Eligible"]),
+                    "objectif": int(row["Objectif"]),
+                    "user": request.user,
+                }
+            )
+
+        messages.success(request, "Objectifs importés avec succès.")
+    else:
+        messages.error(request, "Aucun fichier valide soumis.")
+
+    return redirect('objectif_vaccination_list')
 
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Superviseur de Campagne','Directeur de la Santé Animale')

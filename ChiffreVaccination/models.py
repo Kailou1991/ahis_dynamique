@@ -5,29 +5,43 @@ from Region.models import Region
 from Departement.models import Departement
 from Commune.models import Commune
 from Campagne.models import Campagne
+from django.contrib.auth.models import User
 
 class ChiffreVaccination(models.Model):
-    from django.contrib.auth.models import User
+    TYPE_EQUIPE_CHOICES = [
+        ('publique', 'Publique'),
+        ('privee', 'Privée'),
+    ]
+
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
-    id = models.AutoField(primary_key=True)  # Auto-incremented ID
+    id = models.AutoField(primary_key=True)
     campagne = models.ForeignKey(Campagne, default=0, on_delete=models.CASCADE)
-    date_vaccination = models.DateField()  # Date de vaccination
-    maladie = models.ForeignKey(Maladie, on_delete=models.CASCADE)  # Clé étrangère vers Maladie
-    espece = models.ForeignKey(Espece, on_delete=models.CASCADE)  # Clé étrangère vers Espece
-    effectif_vacciné = models.IntegerField()  # Nombre d'animaux vaccinés
-    effectif_marqué = models.IntegerField(default=0)  # Nombre d'animaux marqués
-    nombre_eleveur = models.IntegerField(default=0)
-    doses_perdus_PPR = models.IntegerField(default=0)
-    doses_perdus_PPCB = models.IntegerField(default=0)   
-    code_equipe = models.CharField(max_length=50,blank=True, null=True)
-    region = models.ForeignKey(Region, on_delete=models.CASCADE)  # Clé étrangère vers Region
-    departement = models.ForeignKey(Departement, on_delete=models.CASCADE,null=True, blank=True)  # Clé étrangère vers Departement
+    date_vaccination = models.DateField()
+    maladie = models.ForeignKey(Maladie, on_delete=models.CASCADE)
+    espece = models.ForeignKey(Espece, on_delete=models.CASCADE)
+    effectif_vacciné = models.IntegerField()
+    effectif_marqué = models.IntegerField(default=0,null=True)
+    nombre_eleveur = models.IntegerField(default=0,null=True)
+    doses_perdus_PPR = models.IntegerField(default=0,null=True)
+    doses_perdus_PPCB = models.IntegerField(default=0,null=True)
+    code_equipe = models.CharField(max_length=50, blank=True, null=True)
+    
+    # ✅ Nouveau champ ajouté ici
+    type_equipe = models.CharField(
+        max_length=10,
+        choices=TYPE_EQUIPE_CHOICES,
+        default='publique',
+        verbose_name="Type d'équipe"
+    )
+
+    region = models.ForeignKey(Region, on_delete=models.CASCADE)
+    departement = models.ForeignKey(Departement, on_delete=models.CASCADE, null=True, blank=True)
     commune = models.ForeignKey(Commune, on_delete=models.CASCADE, null=True, blank=True)
-  
-    created_date = models.DateTimeField(auto_now_add=True)  # Date de création
-    updated_date = models.DateTimeField(auto_now=True)  # Date de la dernière mise à jour
-    deleted_date = models.DateTimeField(null=True, blank=True)  # Date de suppression
-    chiffre_kbt = models.BooleanField(default=False)  # Indicateur pour Chiffre KBT
-    idkobo = models.CharField(max_length=255,blank=True, null=True)
+    created_date = models.DateTimeField(auto_now_add=True)
+    updated_date = models.DateTimeField(auto_now=True)
+    deleted_date = models.DateTimeField(null=True, blank=True)
+    chiffre_kbt = models.BooleanField(default=False)
+    idkobo = models.CharField(max_length=255, blank=True, null=True)
+
     def __str__(self):
         return f"Vaccination de {self.effectif_vacciné} pour {self.maladie} le {self.date_vaccination}"

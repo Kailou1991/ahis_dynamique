@@ -4,7 +4,7 @@ from .models import ObjectifVaccination, Region, Departement, Commune, Campagne
 class ObjectifVaccinationForm(forms.ModelForm):
     class Meta:
         model = ObjectifVaccination
-        fields = ['campagne', 'effectif_eligible', 'objectif', 'espece', 'maladie', 'region']
+        fields = ['campagne', 'effectif_eligible', 'objectif', 'espece', 'maladie', 'region','departement','commune']
         widgets = {
             'campagne': forms.Select(attrs={'class': 'form-control'}),
             'effectif_eligible': forms.NumberInput(attrs={'class': 'form-control'}),
@@ -12,6 +12,8 @@ class ObjectifVaccinationForm(forms.ModelForm):
             'espece': forms.Select(attrs={'class': 'form-control'}),
             'maladie': forms.Select(attrs={'class': 'form-control'}),
             'region': forms.Select(attrs={'class': 'form-control'}),
+            'departement': forms.Select(attrs={'class': 'form-control'}),
+            'commune': forms.Select(attrs={'class': 'form-control'}),
         }
 
     def clean(self):

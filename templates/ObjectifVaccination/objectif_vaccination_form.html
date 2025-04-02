@@ -19,15 +19,11 @@
         <!-- Champ Campagne -->
         <div class="form-group">
             {{ form.campagne.label_tag }}
-            {% if campagne_id_max %}
-                <select id="id_campagne" name="campagne" class="form-control">
-                    <option value="{{ campagne_id }}" selected>{{ campagne_id_max }}</option>
-                </select>
-            {% else %}
-                {{ form.campagne }}
-            {% endif %}
+            {{ form.campagne }}
             {{ form.campagne.errors }}
         </div>
+
+        
 
         <div class="form-group">
             {{ form.effectif_eligible.label_tag }}
@@ -91,6 +87,8 @@
         const communeSelect = document.querySelector('select[name="commune"]');
         const maladieField = document.querySelector('select[name="maladie"]');
         const especeSelect = document.querySelector('select[name="espece"]');
+        const campagneSelect = document.querySelector('select[name="campagne"]');
+        const typeCampagneInput = document.getElementById('id_type_campagne');
 
         async function fetchData(url) {
             try {
@@ -139,6 +137,16 @@
             }
         }
 
+        async function updateTypeCampagne() {
+            const campagneId = campagneSelect.value;
+            if (campagneId) {
+                const data = await fetchData(`/get_type_campagne/?campagne_id=${campagneId}`);
+                typeCampagneInput.value = data.type_campagne || '';
+            } else {
+                typeCampagneInput.value = '';
+            }
+        }
+
         function updateSelectOptions(select, data, placeholder, textKey = 'Nom') {
             resetSelect(select, placeholder);
             const fragment = document.createDocumentFragment();
@@ -159,12 +167,16 @@
             select.appendChild(defaultOption);
         }
 
-        regionSelect.addEventListener('change', updateDepartements);
-        departementSelect.addEventListener('change', updateCommunes);
-        especeSelect.addEventListener('change', loadMaladies);
+        // Événements
+        if (regionSelect) regionSelect.addEventListener('change', updateDepartements);
+        if (departementSelect) departementSelect.addEventListener('change', updateCommunes);
+        if (especeSelect) especeSelect.addEventListener('change', loadMaladies);
+        if (campagneSelect) campagneSelect.addEventListener('change', updateTypeCampagne);
 
-        if (regionSelect.value) updateDepartements();
-        if (departementSelect.value) updateCommunes();
+        // Chargements initiaux
+        if (regionSelect?.value) updateDepartements();
+        if (departementSelect?.value) updateCommunes();
+        if (campagneSelect?.value) updateTypeCampagne();
     });
 </script>
 {% endblock %}

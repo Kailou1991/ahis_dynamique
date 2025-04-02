@@ -1,62 +1,49 @@
 
 from django.contrib import messages
-import plotly.express as px
-import matplotlib
-matplotlib.use('Agg')
-import pandas as pd
-import datetime
-import io
-import base64
-from io import BytesIO
-from collections import Counter
-import matplotlib.pyplot as plt
-from django.db.models import Count
+from django.db import transaction
+from django.db.models import Sum, F, Q, Count, Func
 from django.db.models.functions import TruncMonth
-import math
-import folium
-import uuid
-import matplotlib.pyplot as plt
-import seaborn as sns
+from django.shortcuts import render, redirect, get_object_or_404
+from django.http import HttpResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+from rest_framework import viewsets
 import pandas as pd
 import numpy as np
-from django.db.models import Sum,Func
-
+import matplotlib.pyplot as plt
+import seaborn as sns
 import matplotlib.cm as cm
-from django.views.decorators.csrf import csrf_exempt
-import plotly.express as px
-from django.db.models import Sum, F, ExpressionWrapper, FloatField,Q
-from .models import Espece,ChiffreVaccination
-from .form import ChiffreVaccinationForm
-from django.shortcuts import render, redirect, get_object_or_404
-from rest_framework import viewsets
-from .serializers import ChiffreVaccinationSerializer
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth.decorators import user_passes_test
-from data_initialization.decorators import group_required
-from django.db.models import Sum, F, ExpressionWrapper, FloatField
+import folium
 import plotly.express as px
 import plotly.graph_objects as go
-from .models import ChiffreVaccination,Departement
+import openpyxl
+import base64
+import io
+import urllib.parse
+import requests
+import random
+import unicodedata
+from datetime import datetime, timedelta
+from collections import Counter
+from io import BytesIO
+import json
+import math
+import uuid
+import re
+from .models import ChiffreVaccination, Espece, Departement
+from .form import ChiffreVaccinationForm
+from .serializers import ChiffreVaccinationSerializer
 from ObjectifVaccination.models import ObjectifVaccination
 from Maladie.models import Maladie
-from Espece.models import Espece
 from Region.models import Region
 from Campagne.models import Campagne
-import json
-import pandas as pd
-import matplotlib.pyplot as plt
-import io
-import base64
-import urllib.parse
-import openpyxl
-from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
+from Commune.models import Commune
+from data_initialization.models import *
+from data_initialization.decorators import group_required
 
-
-
-
-
-#from django.contrib.auth.decorators import login_required
+#ajout d'un nouvel enregistrement
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Superviseur de Campagne','Directeur de la Santé Animale')
 def ajouter_chiffre_vaccination(request):
@@ -82,12 +69,13 @@ def ajouter_chiffre_vaccination(request):
     
     return render(request, 'chiffreVaccination/ajout_chiffre.html', {'form': form, 'messages': messages})
 
+#########################A revoir 
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance')
-
 class ChiffreVaccinationViewSet(viewsets.ModelViewSet):
     queryset = ChiffreVaccination.objects.all()
     serializer_class = ChiffreVaccinationSerializer
+
 #####################calcul des taux #############################################################
 def calculer_taux_realisationDP(maladie, region_id=None, campagne=None):
     try:
@@ -112,7 +100,7 @@ def calculer_taux_realisationDP(maladie, region_id=None, campagne=None):
         print(f"❌ Erreur lors du calcul du taux de réalisation : {e}")
         return 0
     
-
+####################calcul du tau de rapport kbt
 def taux_rapport_kbt(request, campagne=None, region=None, maladie=None, espece=None):
     # Filtrer les données en fonction des paramètres
     vaccinations = ChiffreVaccination.objects.all()
@@ -145,7 +133,7 @@ def taux_rapport_kbt(request, campagne=None, region=None, maladie=None, espece=N
 
 
 
-import pandas as pd
+#################graphes pour le tableau de bord
 
 def generate_synthese(campagne=None, maladie=None, espece=None, region=None):
     # Récupérer les données de la base de données
@@ -208,7 +196,7 @@ def load_vaccination_data(request, campagne=None, region=None, maladie=None, esp
     region_id = request.session.get('region_id')
     
     objectifs = ObjectifVaccination.objects.values(
-        'campagne', 'maladie', 'region', 'espece', 'objectif'
+        'campagne', 'maladie', 'region', 'espece', 'objectif','effectif_eligible'
     )
     vaccinations = ChiffreVaccination.objects.values(
         'date_vaccination', 'maladie', 'region', 'espece', 'effectif_vacciné'
@@ -267,11 +255,6 @@ def get_tendance_mensuelle(df_vaccinations):
 
 
 
-import matplotlib.cm as cm
-import numpy as np
-
-import matplotlib.pyplot as plt
-from matplotlib import cm
 
 def get_vaccination_par_region(df_vaccinations):
     # Vérifier si 'region' contient des IDs et faire une jointure pour récupérer les noms des régions
@@ -427,7 +410,6 @@ def get_performance_region(maladie_id, campagne_id):
         return None
 
 
-from django.db.models import Q
 
 def get_totals(request, selected_campagne=None, selected_region=None, selected_maladie=None, selected_espece=None):
     filters = Q()
@@ -470,7 +452,7 @@ def tableau_de_bord(request):
     departement_id = request.session.get('departement_id')
 
     if region_id:
-         selected_region=region_id
+        selected_region = region_id
 
     df_objectifs, df_vaccinations = load_vaccination_data(request,
         campagne=selected_campagne,
@@ -479,20 +461,16 @@ def tableau_de_bord(request):
         espece=selected_espece
     )
 
-    # Calculer le taux de rapport KBT avec les filtres
     taux_kbt = taux_rapport_kbt(request,
         campagne=selected_campagne,
         region=selected_region,
         maladie=selected_maladie,
         espece=selected_espece
     )
-    ###synthese par equipe
-    syntheseDepartement=generate_synthese(campagne=selected_campagne, maladie=selected_maladie, region=selected_region)
-    
-    # Convertir le DataFrame en une liste de dictionnaires
+
+    syntheseDepartement = generate_synthese(campagne=selected_campagne, maladie=selected_maladie, region=selected_region)
     data = syntheseDepartement.to_dict(orient='records')
 
-    # Renommer les clés pour éviter les "__"
     for row in data:
         row["Campagne"] = row.pop("campagne__Campagne", "")
         row["Maladie"] = row.pop("maladie__Maladie", "")
@@ -505,67 +483,60 @@ def tableau_de_bord(request):
         row["Nombreeleveurs"] = row.pop("nombre_eleveur", 0)
         row["DosesPerduesPPR"] = row.pop("doses_perdus_PPR", 0)
         row["DosesPerduesPPCB"] = row.pop("doses_perdus_PPCB", 0)
-    
-    ppr_record = Maladie.objects.filter(Maladie="PPR").values('id').first()
-    if ppr_record:
-        ppr_id = ppr_record['id']
-    else:
-        ppr_id = None
-    
-   
-    ppcb_record = Maladie.objects.filter(Maladie="PPCB").values('id').first()
-    if ppcb_record:
-        ppcb_id = ppcb_record['id']
-    else:
-        ppcb_id = None
-    Taux_realisation_PPR=calculer_taux_realisationDP(ppr_id,region_id=selected_region,campagne=selected_campagne)
-    Taux_realisation_PPCB=calculer_taux_realisationDP(ppcb_id,region_id=selected_region,campagne=selected_campagne)
+
+    ppr_id = Maladie.objects.filter(Maladie="PPR").values_list('id', flat=True).first()
+    ppcb_id = Maladie.objects.filter(Maladie="PPCB").values_list('id', flat=True).first()
+
+    Taux_realisation_PPR = calculer_taux_realisationDP(ppr_id, region_id=selected_region, campagne=selected_campagne)
+    Taux_realisation_PPCB = calculer_taux_realisationDP(ppcb_id, region_id=selected_region, campagne=selected_campagne)
+
     context = {
         'selected_campagne': selected_campagne,
         'selected_maladie': selected_maladie,
         'selected_region': selected_region,
         'selected_espece': selected_espece,
-        'syntheseDepartement':data,
-        'Taux_realisation_PPR':Taux_realisation_PPR,
-        'Taux_realisation_PPCB':Taux_realisation_PPCB,
+        'syntheseDepartement': data,
+        'Taux_realisation_PPR': Taux_realisation_PPR,
+        'Taux_realisation_PPCB': Taux_realisation_PPCB,
         'campagnes': Campagne.objects.all(),
-        'maladies':Maladie.objects.filter(id__in=ChiffreVaccination.objects.values('maladie')).distinct(),
+        'maladies': Maladie.objects.filter(id__in=ChiffreVaccination.objects.values('maladie')).distinct(),
         'especes': Espece.objects.filter(id__in=ChiffreVaccination.objects.values('espece')).distinct(),
-       
         'regions': Region.objects.filter(id=region_id) if region_id else Region.objects.all(),
-        'nomcampagne':Campagne.objects.filter(id=selected_campagne or None).values('Campagne').first(),
-        'nomregion':Region.objects.filter(id=selected_region or None).values('Nom').first(),
-        'nommaladie':Maladie.objects.filter(id=selected_maladie or None).values('Maladie').first(),
-        'nomespece':Espece.objects.filter(id=selected_espece or None).values('Espece').first(),
-        'departement_nom':Departement.objects.filter(id=departement_id or None).values('Nom').first(),
-        'taux_kbt': taux_kbt,  # Ajout du taux KBT au contexte
+        'nomcampagne': Campagne.objects.filter(id=selected_campagne or None).values('Campagne').first(),
+        'nomregion': Region.objects.filter(id=selected_region or None).values('Nom').first(),
+        'nommaladie': Maladie.objects.filter(id=selected_maladie or None).values('Maladie').first(),
+        'nomespece': Espece.objects.filter(id=selected_espece or None).values('Espece').first(),
+        'departement_nom': Departement.objects.filter(id=departement_id or None).values('Nom').first(),
+        'taux_kbt': taux_kbt,
     }
 
     if not df_vaccinations.empty:
-        total_vaccine, total_marked,dose_perdu_PPR,total_eleveur,dose_perdu_PPCB = get_totals(request, selected_campagne or None, selected_region or None, selected_maladie or None, selected_espece or None)
+        total_vaccine, total_marked, dose_perdu_PPR, total_eleveur, dose_perdu_PPCB = get_totals(request, selected_campagne or None, selected_region or None, selected_maladie or None, selected_espece or None)
         marking_rate = (total_marked / total_vaccine * 100) if total_vaccine > 0 else 0
+
+        total_eligible = df_objectifs['effectif_eligible'].sum() if not df_objectifs.empty else 0
+        taux_couverture = (total_vaccine / total_eligible * 100) if total_eligible > 0 else 0
+
+        ecart_vaccination = total_eligible - total_vaccine
+
+       # df_tendance_historique = generate_tendance_par_annee(selected_maladie, selected_espece, selected_region)
+
         context.update({
             'graph_tendance_mensuelle': get_tendance_mensuelle(df_vaccinations),
             'graph_vaccination_par_region': get_vaccination_par_region(df_vaccinations),
             'graph_repartition_espece': get_repartition_espece(df_vaccinations),
-            'total_vaccine':total_vaccine or 0,
-            'total_marked':total_marked or 0,
-            'marking_rate':marking_rate or 0,
-            'dose_perdu_PPR':dose_perdu_PPR or 0,
-            'dose_perdu_PPCB':dose_perdu_PPCB or 0,
-            'total_eleveur':total_eleveur or  0
+            'total_vaccine': total_vaccine or 0,
+            'total_marked': total_marked or 0,
+            'marking_rate': marking_rate or 0,
+            'dose_perdu_PPR': dose_perdu_PPR or 0,
+            'dose_perdu_PPCB': dose_perdu_PPCB or 0,
+            'total_eleveur': total_eleveur or 0,
+            'taux_couverture': taux_couverture or 0,
+            'ecart_vaccination': ecart_vaccination,
+            'graph_performance_campagne': get_performance_region(selected_maladie, selected_campagne),
+              })
 
-            
-
-        })
-
-    
-        context['graph_performance_campagne'] = get_performance_region(selected_maladie, selected_campagne)
-        
-
-    # Générer la synthèse
-    if not df_vaccinations.empty:
-        df_synthese = generate_synthese(selected_campagne,selected_maladie,selected_espece)
+        df_synthese = generate_synthese(selected_campagne, selected_maladie, selected_espece)
         context['table_synthese'] = df_synthese.to_dict(orient='records')
 
     return render(request, 'chiffreVaccination/vaccination_dashboard.html', context)
@@ -663,16 +634,6 @@ def vaccination_export(request):
 
 
 ###############################Fake data objectif et chiffre#########################""
-import random
-from datetime import timedelta
-from django.utils import timezone
-from Campagne.models import Campagne
-from Espece.models import Espece
-from Maladie.models import Maladie
-from Region.models import Region
-from Departement.models import Departement
-from Commune.models import Commune
-from ObjectifVaccination.models import ObjectifVaccination
 
 # Fonction pour générer des objectifs de vaccination fictifs
 def create_fictitious_objectifs_vaccination(n=200):
@@ -750,15 +711,9 @@ def create_fictitious_chiffres_vaccination(n=200):
         )
         print(f"Chiffre de vaccination ajouté: {effectif_vacciné} vaccinés pour {maladie} le {date_vaccination.strftime('%Y-%m-%d')}.")
 
+
+
 ############################inserer des données de kobo########################################
-
-
-from django.utils.dateparse import parse_date
-import requests
-from django.db import transaction
-
-import requests
-from data_initialization.models import*
 def get_kobo_credentials(user):
     """Récupère les URLs et tokens pour tous les formulaires KoboToolbox d'un utilisateur donné."""
     try:
@@ -790,6 +745,10 @@ def get_kobo_credentials(user):
         }
     except KoboToolboxConfig.DoesNotExist:
         return None
+
+
+
+
 #####################vaccination###################################### 
 def fetch_data_from_kobo(request):
     # Exemple d'utilisation
@@ -838,9 +797,6 @@ def get_or_create_campagne(date_vaccination):
     campagne, created = Campagne.objects.get_or_create(Campagne=campagne_name)
     return campagne
 
-from django.db import transaction
-import re
-import unicodedata
 
 # Dictionnaire de correspondance des noms de maladies
 MALADIE_MAPPING = {
@@ -891,13 +847,6 @@ def format_espece(nom):
     return nom.capitalize() + "s" if not nom.endswith("s") else nom.capitalize()
 
 
-from datetime import datetime
-from django.utils.dateparse import parse_date
-from django.db import transaction
-
-from django.db import transaction
-from datetime import datetime
-from django.utils.dateparse import parse_date
 
 region_mapping = {
     "OUADDAÏ": "Ouaddai", "OUADDAI": "Ouaddai", "ouaddai": "Ouaddai", "ouaddaï": "Ouaddai",

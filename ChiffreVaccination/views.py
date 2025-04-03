@@ -47,15 +47,15 @@ from data_initialization.decorators import group_required
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Superviseur de Campagne','Directeur de la Santé Animale')
 def ajouter_chiffre_vaccination(request):
-   traiter_donnees_kobo(request)
+    #traiter_donnees_kobo(request)
 
-   data_list, fetch_messages = fetch_data_from_kobo(request)  # Récupérer les données et les messages
-   messages=None
-   messages= fetch_messages if fetch_messages else []
+    #data_list, fetch_messages = fetch_data_from_kobo(request)  # Récupérer les données et les messages
+    messages=None
+    # messages= fetch_messages if fetch_messages else []
 
-   if data_list:
-    insertion_messages = inserer_donnees_vaccination(data_list)  # Récupérer les messages de la fonction
-    messages.extend(insertion_messages)
+    #if data_list:
+    # insertion_messages = inserer_donnees_vaccination(data_list)  # Récupérer les messages de la fonction
+    # messages.extend(insertion_messages)
 
     if request.method == 'POST':
         form = ChiffreVaccinationForm(request.POST, user=request.user, session=request.session)
@@ -502,7 +502,7 @@ def tableau_de_bord(request):
         'maladies': Maladie.objects.filter(id__in=ChiffreVaccination.objects.values('maladie')).distinct(),
         'especes': Espece.objects.filter(id__in=ChiffreVaccination.objects.values('espece')).distinct(),
         'regions': Region.objects.filter(id=region_id) if region_id else Region.objects.all(),
-        'nomcampagne': Campagne.objects.filter(id=selected_campagne or None).values('Campagne').first(),
+        'nomcampagne': Campagne.objects.filter(id=selected_campagne or None).values('Campagne','type_campagne').first(),
         'nomregion': Region.objects.filter(id=selected_region or None).values('Nom').first(),
         'nommaladie': Maladie.objects.filter(id=selected_maladie or None).values('Maladie').first(),
         'nomespece': Espece.objects.filter(id=selected_espece or None).values('Espece').first(),
@@ -546,20 +546,16 @@ def tableau_de_bord(request):
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Superviseur de Campagne','Directeur de la Santé Animale')
 def vaccination_export(request):
     if request.method == "POST":
-        # Récupération des filtres envoyés par POST
         campagne_id = request.POST.get("campagne")
         region_id = request.POST.get("region")
 
-        # Récupération des valeurs de session
         session_departement_id = request.session.get("departement_id")
         session_region_id = request.session.get("region_id")
 
-        # Filtrage efficace avec select_related pour optimiser les requêtes SQL
         queryset = ChiffreVaccination.objects.select_related(
-            "campagne", "maladie", "espece", "region", "departement", "commune"
+            "campagne", "maladie", "espece", "region", "departement", "commune", "user"
         )
 
-        # Appliquer les filtres sans requêtes supplémentaires
         filters = {}
         if campagne_id:
             filters["campagne_id"] = campagne_id
@@ -572,52 +568,65 @@ def vaccination_export(request):
 
         queryset = queryset.filter(**filters)
 
-        # Extraction des données en une seule requête optimisée
         data = queryset.values_list(
-            "id", "campagne__Campagne", "date_vaccination", "maladie__Maladie",
-            "espece__Espece", "effectif_vacciné", "effectif_marqué",
-            "region__Nom", "departement__Nom", "commune__Nom",
-            "created_date", "updated_date", "deleted_date", "chiffre_kbt", "idkobo"
+            "id",
+            "user__username",
+            "campagne__Campagne",
+            "date_vaccination",
+            "maladie__Maladie",
+            "espece__Espece",
+            "effectif_vacciné",
+            "effectif_marqué",
+            "nombre_eleveur",
+            "doses_perdus_PPR",
+            "doses_perdus_PPCB",
+            "code_equipe",
+            "type_equipe",
+            "region__Nom",
+            "departement__Nom",
+            "commune__Nom",
+            "chiffre_kbt",
+            "idkobo",
+            "created_date",
+            "updated_date",
+            "deleted_date",
         )
 
-        # Création du classeur Excel
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "Vaccination Data"
 
-        # Définition des en-têtes
         headers = [
-            "ID", "Campagne", "Date de Vaccination", "Maladie", "Espèce",
-            "Effectif Vacciné", "Effectif Marqué", "Région", "Département",
-            "Commune", "Date de Création", "Date de Mise à Jour",
-            "Date de Suppression", "Chiffre KBT", "ID Kobo"
+            "ID", "Utilisateur", "Campagne", "Date de Vaccination", "Maladie", "Espèce",
+            "Effectif Vacciné", "Effectif Marqué", "Nombre d'Éleveurs",
+            "Doses perdues PPR", "Doses perdues PPCB", "Code Équipe", "Type d'Équipe",
+            "Région", "Département", "Commune", "Chiffre KBT", "ID Kobo",
+            "Date de Création", "Date de Mise à Jour", "Date de Suppression"
         ]
         ws.append(headers)
 
-        # Ajout des données optimisées en une seule boucle
         for row in data:
             ws.append([
-                row[0], row[1] or "", row[2].strftime("%Y-%m-%d") if row[2] else "",
-                row[3] or "", row[4] or "", row[5], row[6], row[7] or "",
-                row[8] or "", row[9] or "",
-                row[10].strftime("%Y-%m-%d %H:%M:%S") if row[10] else "",
-                row[11].strftime("%Y-%m-%d %H:%M:%S") if row[11] else "",
-                row[12].strftime("%Y-%m-%d %H:%M:%S") if row[12] else "",
-                "Oui" if row[13] else "Non", row[14] or ""
+                row[0], row[1] or "", row[2] or "",
+                row[3].strftime("%Y-%m-%d") if row[3] else "",
+                row[4] or "", row[5] or "", row[6], row[7], row[8],
+                row[9], row[10], row[11] or "", 
+                "Publique" if row[12] == "publique" else "Privée",
+                row[13] or "", row[14] or "", row[15] or "",
+                "Oui" if row[16] else "Non", row[17] or "",
+                row[18].strftime("%Y-%m-%d %H:%M:%S") if row[18] else "",
+                row[19].strftime("%Y-%m-%d %H:%M:%S") if row[19] else "",
+                row[20].strftime("%Y-%m-%d %H:%M:%S") if row[20] else "",
             ])
 
-        # Création de la réponse HTTP pour le téléchargement du fichier Excel
         response = HttpResponse(
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
         response["Content-Disposition"] = 'attachment; filename="vaccination_data.xlsx"'
-
-        # Enregistrement du fichier dans la réponse
         wb.save(response)
         return response
 
     else:
-        # Chargement des campagnes et régions disponibles
         session_region_id = request.session.get("region_id")
         context = {
             'campagnes': Campagne.objects.only("id", "Campagne"),
@@ -626,7 +635,6 @@ def vaccination_export(request):
             'region_id': request.POST.get("region"),
         }
         return render(request, 'chiffreVaccination/export_excel_vaccination.html', context)
-    
 
 
 

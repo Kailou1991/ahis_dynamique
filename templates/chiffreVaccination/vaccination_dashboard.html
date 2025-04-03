@@ -15,7 +15,7 @@
                 <select name="campagne" class="form-control" id="id_campagne">
                     <option value="">Toutes</option>
                     {% for campagne in campagnes %}
-                    <option value="{{ campagne.id }}" {% if selected_campagne == campagne.id|stringformat:"s" %}selected{% endif %}>{{ campagne.Campagne }}</option>
+                    <option value="{{ campagne.id }}" {% if selected_campagne == campagne.id|stringformat:"s" %}selected{% endif %}>{{ campagne.Campagne }}({{ campagne.type_campagne }})</option>
                     {% endfor %}
                 </select>
             </div>
@@ -64,7 +64,7 @@
 </br></br>
 <h4>
     Situation des chiffres de vaccination de la campagne :
-    <span style="color: brown;">{% if nomcampagne.Campagne %} {{ nomcampagne.Campagne }} {% else %} toutes {% endif %}</span>,
+    <span style="color: brown;">{% if nomcampagne.Campagne %} {{ nomcampagne.Campagne }}({{ nomcampagne.type_campagne }}) {% else %} toutes {% endif %}</span>,
     maladie :
     <span style="color: brown;">{% if nommaladie.Maladie %} {{ nommaladie.Maladie }} {% else %} toutes {% endif %}</span>,
     

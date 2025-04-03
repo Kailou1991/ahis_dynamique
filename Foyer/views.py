@@ -100,88 +100,64 @@ def foyer_list(request):
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance','Directeur de la Santé Animale')
 def foyer_create(request):
-    messages=None
-    #messages = process_kobo_data()  # Récupérer les messages de la fonction
+    messages = None
 
     if request.method == 'POST':
-        form = FoyerForm(request.POST, user=request.user)
-        
+        form = FoyerForm(request.POST, request.FILES)
+
         if form.is_valid():
-            # Récupération des champs de date
-            date_rapportage = form.cleaned_data.get('date_rapportage')
-            date_envoi_prelevement = form.cleaned_data.get('date_envoi_prelevement')
-            date_reception_prelevement = form.cleaned_data.get('date_reception_prelevement')
-            date_resultat = form.cleaned_data.get('date_resultat')
-            date_du_jour = date.today()
-
-            # Initialiser une liste d'erreurs
             errors = []
+            cd = form.cleaned_data
+            today = date.today()
 
-            # Vérification des dates
-            if date_rapportage and date_rapportage > date_du_jour:
-                errors.append("La date de rapportage ne peut pas être postérieure à aujourd'hui.")
-            if date_rapportage and date_envoi_prelevement and date_rapportage > date_envoi_prelevement:
-                errors.append("La date de rapportage ne peut pas être postérieure à la date d'envoi des prélèvements.")
-            if date_envoi_prelevement and date_reception_prelevement and date_envoi_prelevement > date_reception_prelevement:
-                errors.append("La date d'envoi des prélèvements ne peut pas être postérieure à la date de réception des prélèvements.")
-            if date_reception_prelevement and date_resultat and date_reception_prelevement > date_resultat:
-                errors.append("La date de réception des prélèvements ne peut pas être postérieure à la date des résultats.")
+            # 1. Vérification des dates
+            if cd['date_rapportage'] and cd['date_rapportage'] > today:
+                errors.append("❌ La date de rapportage ne peut pas être postérieure à aujourd’hui.")
+            if cd['date_rapportage'] and cd['date_envoi_prelevement'] and cd['date_rapportage'] > cd['date_envoi_prelevement']:
+                errors.append("❌ La date de rapportage ne peut pas être après l'envoi des prélèvements.")
+            if cd['date_envoi_prelevement'] and cd['date_reception_prelevement'] and cd['date_envoi_prelevement'] > cd['date_reception_prelevement']:
+                errors.append("❌ L'envoi des prélèvements ne peut pas être après la réception.")
+            if cd['date_reception_prelevement'] and cd['date_resultat'] and cd['date_reception_prelevement'] > cd['date_resultat']:
+                errors.append("❌ La réception des prélèvements ne peut pas être après la date des résultats.")
 
-            # Vérifications des quantités seulement si les dates sont valides
+            # 2. Vérification effectifs et échantillons (si pas d’erreurs précédentes)
             if not errors:
-                effectif = form.cleaned_data.get('effectif_troupeau') or 0
-                nbre_sujets_malade = form.cleaned_data.get('nbre_sujets_malade') or 0
-                nbre_sujets_morts = form.cleaned_data.get('nbre_sujets_morts') or 0
-                nbre_sujets_vaccines = form.cleaned_data.get('nbre_sujets_vaccines') or 0
-                nbre_sujets_abattus = form.cleaned_data.get('nbre_sujets_abattus') or 0
-                nbre_sujets_traites = form.cleaned_data.get('nbre_sujets_traites') or 0
-                nbre_sujets_quarantaines = form.cleaned_data.get('nbre_sujets_quarantaine') or 0
-                nbre_echant_recu = form.cleaned_data.get('nbre_echant_recu') or 0
-                nbre_echant_positif = form.cleaned_data.get('nbre_echant_positif') or 0
-                nbre_echant_inexploitable = form.cleaned_data.get('nbre_echant_inexploitable') or 0
+                effectif = cd.get('effectif_troupeau') or 0
 
-                # Vérification des contraintes sur les échantillons
+                # Échantillons
                 if not (
-                    nbre_echant_positif <= nbre_echant_recu and
-                    nbre_echant_inexploitable <= nbre_echant_recu and
-                    nbre_echant_recu >= (nbre_echant_positif + nbre_echant_inexploitable)
+                    (cd.get('nbre_echant_positif') or 0) <= (cd.get('nbre_echant_recu') or 0) and
+                    (cd.get('nbre_echant_inexploitable') or 0) <= (cd.get('nbre_echant_recu') or 0) and
+                    ((cd.get('nbre_echant_positif') or 0) + (cd.get('nbre_echant_inexploitable') or 0)) <= (cd.get('nbre_echant_recu') or 0)
                 ):
-                    errors.append("Erreur : le nombre total d'échantillons reçus doit être suffisant pour chaque catégorie d'échantillons. "
-                                  "Le nombre d'échantillons positifs et inexploités doit être inférieur ou égal au nombre total d'échantillons reçus. "
-                                  "De plus, la somme des échantillons positifs et inexploités ne doit pas dépasser le nombre d'échantillons reçus.")
+                    errors.append("❌ Les échantillons reçus doivent couvrir les positifs et les inexploités.")
 
-                # Vérification des contraintes sur les sujets
-                if not (
-                    nbre_sujets_malade <= effectif and
-                    nbre_sujets_morts <= effectif and
-                    nbre_sujets_vaccines <= effectif and
-                    nbre_sujets_traites <= effectif and
-                    nbre_sujets_abattus <= effectif and
-                    nbre_sujets_quarantaines <= effectif and
-                    effectif >= (nbre_sujets_vaccines + nbre_sujets_traites + nbre_sujets_abattus + nbre_sujets_quarantaines) and
-                    effectif >= (nbre_sujets_malade + nbre_sujets_morts)
-                ):
-                    errors.append("Erreur : l'effectif total du troupeau doit être suffisant pour chaque catégorie de sujets. "
-                                  "Le nombre de sujets malades, morts, vaccinés, traités, abattus, et en quarantaine doit être inférieur ou égal à l'effectif total. "
-                                  "De plus, la somme des sujets vaccinés, traités, abattus et en quarantaine ainsi que celle des sujets malades et morts "
-                                  "ne doivent pas dépasser l'effectif total.")
+                # Sujets animaux
+                total_sujets = sum([
+                    cd.get('nbre_sujets_malade') or 0,
+                    cd.get('nbre_sujets_morts') or 0,
+                    cd.get('nbre_sujets_vaccines') or 0,
+                    cd.get('nbre_sujets_traites') or 0,
+                    cd.get('nbre_sujets_abattus') or 0,
+                    cd.get('nbre_sujets_en_quarantaine') or 0
+                ])
 
-            # Afficher les erreurs s'il y en a
+                if total_sujets > effectif:
+                    errors.append("❌ Le total des sujets (malades, morts, vaccinés, etc.) ne doit pas dépasser l’effectif du troupeau.")
+
+            # 3. Traitement final
             if errors:
                 for error in errors:
                     form.add_error(None, error)
             else:
-                # Si toutes les validations passent, on sauvegarde le formulaire
-                sauvegarde = form.save(commit=False)
-                sauvegarde.user = request.user
-                sauvegarde.save()
+                foyer = form.save(commit=False)
+                foyer.user = request.user
+                foyer.save()
                 return redirect('foyer_list')
     else:
-        form = FoyerForm(user=request.user, session=request.session)
+        form = FoyerForm()
 
-    if form.errors:
-        form.add_error(None, "Veuillez corriger les erreurs ci-dessus.")
-    
+
     return render(request, 'Foyer/foyer_form.html', {'form': form, 'messages': messages})
 
 ##"update"

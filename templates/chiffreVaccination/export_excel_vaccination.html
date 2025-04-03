@@ -16,7 +16,7 @@
                     <option value="">Toutes</option>
                     {% for campagne in campagnes %}
                     <option value="{{ campagne.id }}" {% if campagne.id|stringformat:"s" == campagne_id %}selected{% endif %}>
-                        {{ campagne.Campagne }}
+                        {{ campagne.Campagne }}({{ campagne.type_campagne }})
                     </option>
                     {% endfor %}
                 </select>

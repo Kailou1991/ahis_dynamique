@@ -191,7 +191,7 @@ def objectif_vaccination_create(request):
         form = ObjectifVaccinationForm(user=request.user, session=request.session)
     
     return render(request, 'ObjectifVaccination/objectif_vaccination_form.html', {
-        'form': form,
+        'form': form,  
         'campagne_id_max': campagne_id_max,
         'campagne_id': campagne_id
     })

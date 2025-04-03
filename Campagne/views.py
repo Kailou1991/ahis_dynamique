@@ -7,6 +7,8 @@ from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404
 from .form import CampagneForm
 from django.contrib import messages
+from django.db import transaction, IntegrityError
+
 
 
 @login_required
@@ -51,13 +53,24 @@ def ajouter_campagne(request):
     if request.method == 'POST':
         form = CampagneForm(request.POST)
         if form.is_valid():
-            campagne = form.save(commit=False)
-            campagne.user = request.user
-            try:
-                campagne.save()
-                return redirect('liste_campagnes')  # Redirige vers la liste après ajout
-            except IntegrityError:
-                message = "⚠️ Cette campagne avec ce type existe déjà."
+            campagne_nom = form.cleaned_data.get("Campagne")
+            type_campagne = form.cleaned_data.get("type_campagne")
+
+            # 1️⃣ Vérifier si une campagne identique existe déjà (nom + type)
+            if Campagne.objects.filter(Campagne=campagne_nom, type_campagne=type_campagne).exists():
+                message = "⚠️ Une campagne avec cette période et ce type existe déjà."
+            else:
+                with transaction.atomic():
+                    # 2️⃣ Clôturer uniquement les campagnes actives de même type
+                    Campagne.objects.filter(type_campagne=type_campagne, statut=True).update(statut=False)
+
+                    # 3️⃣ Créer la nouvelle campagne comme active
+                    campagne = form.save(commit=False)
+                    campagne.user = request.user
+                    campagne.statut = True
+                    campagne.save()
+
+                    return redirect('liste_campagnes')
     else:
         form = CampagneForm()
 

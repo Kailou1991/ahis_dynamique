@@ -296,9 +296,9 @@ def get_dashboard_context(request):
         'departement_id': departement_id,
         'etats': etats,
         'tableau_infrastructures': dict(tableau_infrastructures),
-        'taux_kbt_vaccination': taux_kbt_vaccination,
-        'Taux_realisation_PPR':Taux_realisation_PPR,
-        'Taux_realisation_PPCB':Taux_realisation_PPCB,
+        'taux_kbt_vaccination': taux_kbt_vaccination or 0,
+        'Taux_realisation_PPR':Taux_realisation_PPR or 0,
+        'Taux_realisation_PPCB':Taux_realisation_PPCB or 0,
         
         'campagne_nom':campagne_nom
     }

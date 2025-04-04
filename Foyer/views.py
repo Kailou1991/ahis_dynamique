@@ -295,7 +295,7 @@ def get_maladie_type(request):
 
 
 def get_maladies(request):
-    espece_id = request.GET.get('Espece_id')
+    espece_id = request.GET.get('espece_id')
     if espece_id:
         # Filtrer les maladies liées à l'espèce spécifique
         maladies = Maladie.objects.filter(Espece__id=espece_id).values('id', 'Maladie')

@@ -1,19 +1,12 @@
-<!-- formulaire_foyer.html -->
 {% extends '../base.html' %}
 {% load static %}
 {% block content %}
-{% if messages %}
-    <ul class="ms-5 fs-5">
-    {% for message in messages %}
-        <li>{{ message }}</li>
-    {% endfor %}
-    </ul>
-{% endif %}
 
 <div class="container mt-4" style="margin-left: 17%; max-width: 85%;">
     <h2 class="text-center mb-4 text-uppercase text-dark border-bottom pb-2">
         {% if form.instance.pk %}Modification{% else %}Déclaration{% endif %} d'un Foyer
     </h2>
+
     <form method="post" enctype="multipart/form-data" id="submit_form">
         {% csrf_token %}
         <div class="form-group text-danger">
@@ -23,10 +16,12 @@
         <div class="row">
             {% for field in form.visible_fields %}
                 <div class="col-md-6 mb-3">
-                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
                     {{ field }}
-                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-                    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    {% if field.help_text %}<small class="form-text text-muted">{{ field.help_text }}</small>{% endif %}
+                    {% for error in field.errors %}
+                        <div class="text-danger small">{{ error }}</div>
+                    {% endfor %}
                 </div>
             {% endfor %}
         </div>
@@ -37,4 +32,86 @@
         </div>
     </form>
 </div>
+
+<!-- SCRIPT DE FILTRAGE -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // 🔁 Espece -> Maladie
+    const especeSelect = document.getElementById('id_espece');
+    const maladieSelect = document.getElementById('id_maladie');
+
+    if (especeSelect) {
+        especeSelect.addEventListener('change', function () {
+            const especeId = this.value;
+            if (especeId) {
+                fetch(`/foyer_create/get_maladies/?espece_id=${especeId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        maladieSelect.innerHTML = '<option value="">Sélectionner une maladie</option>';
+                        data.forEach(m => {
+                            const option = document.createElement('option');
+                            option.value = m.id;
+                            option.textContent = m.Maladie;
+                            maladieSelect.appendChild(option);
+                        });
+                    });
+            } else {
+                maladieSelect.innerHTML = '<option value="">Sélectionner une maladie</option>';
+            }
+        });
+    }
+
+    // 🔁 Région -> Départements
+    const regionSelect = document.getElementById('id_region');
+    const departementSelect = document.getElementById('id_departement');
+
+    if (regionSelect && departementSelect) {
+        regionSelect.addEventListener('change', function () {
+            const regionId = this.value;
+            if (regionId) {
+                fetch(`/foyer_create/get_departements/?region_id=${regionId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        departementSelect.innerHTML = '<option value="">Sélectionner un département</option>';
+                        data.forEach(dep => {
+                            const option = document.createElement('option');
+                            option.value = dep.id;
+                            option.textContent = dep.Nom;
+                            departementSelect.appendChild(option);
+                        });
+
+                        // reset communes
+                        const communeSelect = document.getElementById('id_commune');
+                        if (communeSelect) {
+                            communeSelect.innerHTML = '<option value="">Sélectionner une commune</option>';
+                        }
+                    });
+            }
+        });
+    }
+
+    // 🔁 Département -> Communes
+    const communeSelect = document.getElementById('id_commune');
+
+    if (departementSelect && communeSelect) {
+        departementSelect.addEventListener('change', function () {
+            const departementId = this.value;
+            if (departementId) {
+                fetch(`/foyer_create/get_communes/?departement_id=${departementId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        communeSelect.innerHTML = '<option value="">Sélectionner une commune</option>';
+                        data.forEach(com => {
+                            const option = document.createElement('option');
+                            option.value = com.id;
+                            option.textContent = com.Nom;
+                            communeSelect.appendChild(option);
+                        });
+                    });
+            }
+        });
+    }
+});
+</script>
+
 {% endblock %}

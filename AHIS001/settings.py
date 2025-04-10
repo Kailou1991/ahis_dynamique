@@ -67,6 +67,9 @@ INSTALLED_APPS = [
    "gestion_resources",
    "gestion_absences",
    "gestion_documents",
+   "seroPPR",
+   "actes_admin",
+
    
     
 

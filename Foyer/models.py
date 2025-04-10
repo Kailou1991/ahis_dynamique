@@ -114,7 +114,7 @@ class Foyer(models.Model):
     type_test_labo = models.ForeignKey(TypeTestLabo, blank=True, null=True, on_delete=models.CASCADE)
     service_labo = models.CharField(max_length=50, choices=SERVICE_LABO_CHOICES, null=True, blank=True)
     absence_reactifs = models.BooleanField(default=False)
-    resultats_nonconformes = models.BooleanField(default=False)
+    resultats_nonconformes = models.BooleanField(default=False) 
     recommandations_suivi = models.TextField(blank=True, null=True)
     fichier_resultat = models.FileField(upload_to='resultats_labo/', null=True, blank=True)
     chiffre_kbt = models.BooleanField(default=False)

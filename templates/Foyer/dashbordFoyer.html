@@ -194,7 +194,8 @@
                 </div>
             </div>
         </div>
-        
+      
+          
     </div>
     <div class="row">
         <div class="col-lg-5 col-6" >
@@ -230,6 +231,8 @@
             <img src="data:image/png;base64,{{ chart_data2 }}" alt="Graphique des foyers par région" class="img-fluid">
         </div>
         {% endif %}
+
+        
     </div> <!-- Fermeture du .row -->
 {% endif %}
 
@@ -466,6 +469,27 @@
                 </div>
             </div>
         </div>
+
+        <div class="col-lg-3 col-6">
+            <div class="small-box bg-warning">
+                <div class="inner btn btn-outline-dark" style="width: 100%;">
+                    <h3>{{ moy_delai_prelevement_reception }} j</h3>
+                    <p>Délai moyen Prélèvement → Réception</p>
+                </div>
+                <div class="inner btn btn-outline-dark" style="width: 100%;">
+                    <h3>{{ moy_delai_envoi_resultat }} j</h3>
+                    <p>Délai moyen Envoi → Résultat</p>
+                </div>
+                <div class="inner btn btn-outline-dark" style="width: 100%;">
+                    <h3>{{ moy_delai_total }} j</h3>
+                    <p>Délai moyen Total de rendu resultat</p>
+                </div>
+                <div class="icon">
+                    <i class="fas fa-clock"></i>
+                </div>
+            </div>
+        </div>
+        
         <div class="col-lg-3 col-6">
             <div class="small-box bg-success">
                 <div class="inner btn btn-success" style="width: 100%;">
@@ -573,6 +597,9 @@
         
 {% endif %}
 
+
+</br></br>
+
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const periodeTypeField = document.getElementById('id_periode_type');
@@ -607,5 +634,16 @@
         });
     </script>
 </div>
+<style>
 
+
+.leaflet-container {
+    width: 80% !important;
+    height: 80% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+}
+
+</style>
 {% endblock %}

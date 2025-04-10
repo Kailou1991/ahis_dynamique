@@ -3,9 +3,14 @@
 {% load humanize %}
 {% block content %}
 <div class="container mt-4" style="margin-left: 17%;">
-    <h2 style="text-align: center;">Formulaire de gestion des Foyers de Maladie</h2>
-    <a href="{% url 'foyer_create' %}" class="btn btn-primary" style="margin-right: 2%;"> <i class="fa fa-circle"></i>Nouveau</a>
-    <table id="liste_Vaccination" class="display fa-table" style="width:150%">
+    <h2 style="text-align: center;">Formulaire de gestion des Foyers de Maladie</h2></br></br>
+        <div class="col-md-4">
+            <a href="{% url 'foyer_create' %}" 
+               class="btn btn-primary btn-lg w-100 py-3 shadow d-flex ">
+                <i class="fa fa-plus-circle me-2 fs-4"></i> Nouveau
+            </a>
+        </div>
+        <table id="liste_Vaccination" class="display fa-table" style="width:150%">
         <thead>
             <tr>
                 <th>Date de rapportage</th>

@@ -146,9 +146,9 @@
                                 <i class="fa fa-angle-left pull-right"></i>
                             </a>
                             <ul class="treeview-menu">
-                                
-                                <li><a href="#"><i class="fa fa-angle-double-right"></i>Résultats PPR</a></li>
-                                <li><a href="# "><i class="fa fa-angle-double-right"></i>Statistiques Resultat</a></li>
+        
+                                <li><a href="{% url 'upload_excel' %}"><i class="fa fa-angle-double-right"></i>Résultats PPR</a></li>
+                                <li><a href="{% url 'dashboard_sero' %}"><i class="fa fa-angle-double-right"></i>Statistiques Resultat</a></li>
                               
                                 <li><a href="#"><i class="fa fa-angle-double-right"></i>Résultats PPCB</a></li>
                                 <li><a href="#"><i class="fa fa-angle-double-right"></i>Cartographie des résultats</a></li>
@@ -246,6 +246,26 @@
                                  </ul>
                                 
                                 
+
+
+                        {% with user.groups.all|first as first_group %}
+                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Directeur de la Santé Animale' %}
+     
+                                 
+                        <li class="treeview">
+                            <a href="#">
+                                <i class="fa fa-ambulance"></i> <span>Actes administratifs</span>
+                                <i class="fa fa-angle-left pull-right"></i>
+                            </a>
+                            <ul class="treeview-menu">
+                             <li><a href="#"><i class="fa fa-angle-double-right"></i> Liste des demandes</a></li>
+                             <li><a href="#"><i class="fa fa-angle-double-right"></i>Suivi de la validation</a></li>
+                             <li><a href="#"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
+                             <li><a href="#"><i class="fa fa-angle-double-right"></i>Exportation de données</a></li>
+                         </ul>
+                        </li>
+                        {% endif %}
+                        {% endwith %}
 
                                 {% with user.groups.all|first as first_group %}
                                  {% if first_group.name == 'Administrateur Système' %}

@@ -2,6 +2,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from reportlab.lib.pagesizes import landscape, A4
 from django.db.models import Avg, F, ExpressionWrapper, fields
 from datetime import timedelta
+from reportlab.platypus import Spacer
 import datetime
 import matplotlib.cm as cm
 import matplotlib.colors as mcolors
@@ -100,8 +101,9 @@ def foyer_list(request):
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance','Directeur de la Santé Animale')
 def foyer_create(request):
+    ##process_kobo_data()
     messages = None
-
+    
     if request.method == 'POST':
         form = FoyerForm(request.POST, request.FILES)
 
@@ -298,7 +300,7 @@ def get_maladies(request):
     espece_id = request.GET.get('espece_id')
     if espece_id:
         # Filtrer les maladies liées à l'espèce spécifique
-        maladies = Maladie.objects.filter(Espece__id=espece_id).values('id', 'Maladie')
+        maladies = Maladie.objects.filter(espece__id=espece_id).values('id', 'Maladie')
         return JsonResponse(list(maladies), safe=False)
     else:
         # Retourner une réponse vide si aucun espece_id n'est fourni
@@ -331,7 +333,7 @@ def import_foyer_data(request):
         'date_envoi_prelevement', 'nature_prelevement', 'nbre_echantillon_prev', 'vaccinations_recentes',
         'maladie_vaccination', 'date_vaccination', 'resultat_laboratoire',
         'date_reception_prelevement', 'date_resultat', 'nbre_echant_recu', 'nbre_echant_positif',
-        'nbre_echant_inexploitable', 'Commentaire_labo'
+        'nbre_echant_inexploitable', 'recommandations_suivi'
     }
 
     if request.method == 'POST':
@@ -458,7 +460,7 @@ def import_foyer_data(request):
                             'nbre_echant_inexploitable': safe_int(row.get('nbre_echant_inexploitable')),
                             'laboratoire': laboratoire,
                             'type_test_labo': type_test_labo,
-                            'Commentaire_labo': safe_str(row.get('Commentaire_labo')),
+                            'recommandations_suivi': safe_str(row.get('recommandations_suivi')),
                         }
 
                         foyer_data = {k: v for k, v in foyer_data.items() if v is not None and v != ''}
@@ -491,6 +493,11 @@ def detail_foyer(request, pk):
 
 
 
+
+
+########################################################################
+#                      Bulletin 
+######################################################################""
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance','Directeur de la Santé Animale')
 def generer_bulletin(request):
@@ -498,8 +505,8 @@ def generer_bulletin(request):
     foyers = None
     start_date = None
     end_date = None
-    error_message = None  # Variable pour stocker le message d'erreur
-    data=None
+    error_message = None
+    data = None
 
     if request.method == 'POST' and form.is_valid():
         periode_type = form.cleaned_data['periode_type']
@@ -539,7 +546,6 @@ def generer_bulletin(request):
         elif periode_type == 'Trimestriel' and form.cleaned_data['trimestre']:
             trimestre_num = int(form.cleaned_data['trimestre'])
 
-            # Définir start_date et end_date selon le trimestre choisi
             if trimestre_num == 1:
                 start_date = date(annee, 1, 1)
                 end_date = date(annee, 3, 31)
@@ -566,7 +572,6 @@ def generer_bulletin(request):
         elif periode_type == 'Semestriel' and form.cleaned_data['semestre']:
             semestre_num = int(form.cleaned_data['semestre'])
 
-            # Définir start_date et end_date selon le semestre choisi
             if semestre_num == 1:
                 start_date = date(annee, 1, 1)
                 end_date = date(annee, 6, 30)
@@ -598,86 +603,163 @@ def generer_bulletin(request):
 
         if start_date is None or end_date is None or start_date > today:
             error_message = "Erreur : Veuillez sélectionner une période valide."
-        # Générer un PDF seulement si les dates sont valides
+
         if error_message is None:
             response = HttpResponse(content_type='application/pdf')
             response['Content-Disposition'] = f'inline; filename="bulletin_{periode_type}_{start_date.strftime("%Y%m%d")}_{end_date.strftime("%Y%m%d")}.pdf"'
 
             buffer = BytesIO()
             doc = SimpleDocTemplate(buffer, pagesize=landscape(A4))
-
-            # Styles pour le texte
             styles = getSampleStyleSheet()
             content = []
 
             # En-tête
-           
             header = Paragraph("REPUBLIQUE DU TCHAD<br/>UNITE –TRAVAIL – PROGRES<br/>----------", styles['Title'])
             ministere = Paragraph("MINISTERE DE L’ELEVAGE ET DE LA PRODUCTION ANIMALE<br/>-----------", styles['Title'])
             direction = Paragraph("DIRECTION GENERALE DES SERVICES VETERINAIRES", styles['Title'])
-
             content.extend([header, ministere, direction, Paragraph("<br/><br/>", styles['Normal'])])
 
             # Titre du rapport
-            if not region_id or (not region_id  and not departement_id ) :
+            if not region_id or (not region_id and not departement_id):
                 rapport_title = Paragraph(f"Rapport {periode_type} sur la situation zoosanitaire nationale", styles['Title'])
-               
             elif region_id and not departement_id:
-                    
-                    
-                    RegionNom = Region.objects.filter(id=region_id).values('id', 'Nom')
-                    RegionNom=RegionNom[0]['Nom']
-                    rapport_title = Paragraph(f"Rapport {periode_type} sur la situation zoosanitaire de la region de {RegionNom}", styles['Title'])
-           
+                RegionNom = Region.objects.filter(id=region_id).values('id', 'Nom')[0]['Nom']
+                rapport_title = Paragraph(f"Rapport {periode_type} sur la situation zoosanitaire de la region de {RegionNom}", styles['Title'])
             elif region_id and departement_id:
-                    
-                   # DepartementNom = Departement.objects.filter(Departement=departement_id)
-                    DepartementNom = Departement.objects.filter(id=departement_id).values('id', 'Nom')
-                    DepartementNom=DepartementNom[0]['Nom']
-                    rapport_title = Paragraph(f"Rapport {periode_type} sur la situation zoosanitaire du departement de {DepartementNom}", styles['Title'])
-           
-                    
+                DepartementNom = Departement.objects.filter(id=departement_id).values('id', 'Nom')[0]['Nom']
+                rapport_title = Paragraph(f"Rapport {periode_type} sur la situation zoosanitaire du departement de {DepartementNom}", styles['Title'])
+            
             content.append(rapport_title)
 
-            # Description de la période
+            # Description période
             periode_info = Paragraph(f"Durant la période du {start_date.strftime('%d/%m/%Y')} au {end_date.strftime('%d/%m/%Y')}, dans le cadre des activités du REPIMAT et au titre de la surveillance passive, les délégués en charge de l’Elevage et des Productions animales ont rapporté des cas de suspicion de :", styles['Normal'])
             content.append(periode_info)
 
-            # Liste des maladies rapportées
+            # Liste des maladies
             maladies = foyers.values_list('maladie__Maladie', flat=True).distinct() if foyers else []
             if maladies:
                 maladie_list = Paragraph("<br/>" + "<br/> ".join(["-> " + maladie for maladie in maladies]), styles['Normal'])
                 content.append(maladie_list)
 
-            # Nombre total de foyers
-
+            # Statistiques foyers
             foyers_filteredOUI = foyers.filter(resultat_laboratoire='OUI')
             total_foyers = foyers_filteredOUI.count() if foyers_filteredOUI else 0
-
             foyers_filteredNON = foyers.filter(resultat_laboratoire='NON')
             total_foyersNON = foyers_filteredNON.count() if foyers_filteredNON else 0
 
-            # Création d'un seul Paragraph avec les deux textes sur la même ligne
             total_info = Paragraph(
                 f"<br/><b><font color='red'>Au total, {total_foyers} foyers de maladies avec résultat labo </font></b>"
                 f"<b><font color='red'>et {total_foyersNON} foyers de maladies sans résultat.</font></b>",
                 styles['Normal']
             )
-
-            # Ajout au contenu
             content.append(total_info)
             content.append(Paragraph("<br/><br/>", styles['Normal']))
 
+            # Tableau statistiques
+            stats_data = [["Maladie", "Nbre Foyers", "Sensibles", "Malades", "Morts", "Vaccinés", "Traités", "Taux Attaque (%)", "Taux Létalité (%)"]]
+            maladies_stats = foyers.values('maladie__Maladie').annotate(
+                foyers_count=Count('id'),
+                sensibles=Sum('effectif_troupeau'),
+                malades=Sum('nbre_sujets_malade'),
+                morts=Sum('nbre_sujets_morts'),
+                vaccines=Sum('nbre_sujets_vaccines'),
+                traites=Sum('nbre_sujets_traites')
+            )
+
+            for entry in maladies_stats:
+                attaque = (entry['malades'] or 0) / (entry['sensibles'] or 1) * 100
+                letalite = (entry['morts'] or 0) / (entry['malades'] or 1) * 100
+                stats_data.append([
+                    Paragraph(entry['maladie__Maladie'], styles['Normal']),
+                    Paragraph(str(entry['foyers_count']), styles['Normal']),
+                    Paragraph(str(entry['sensibles'] or 0), styles['Normal']),
+                    Paragraph(str(entry['malades'] or 0), styles['Normal']),
+                    Paragraph(str(entry['morts'] or 0), styles['Normal']),
+                    Paragraph(str(entry['vaccines'] or 0), styles['Normal']),
+                    Paragraph(str(entry['traites'] or 0), styles['Normal']),
+                    Paragraph(f"{attaque:.1f}", styles['Normal']),
+                    Paragraph(f"{letalite:.1f}", styles['Normal']),
+                ])
+
+            table_stats = Table(stats_data, colWidths=[90]*9)
+            table_stats.setStyle(TableStyle([
+                ('BACKGROUND', (0,0), (-1,0), colors.grey),
+                ('TEXTCOLOR', (0,0), (-1,0), colors.whitesmoke),
+                ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+                ('GRID', (0,0), (-1,-1), 1, colors.black),
+                ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+                ('BACKGROUND', (0,1), (-1,-1), colors.lightgrey),
+                ('FONTSIZE', (0,0), (-1,-1), 7),
+            ]))
+            content.append(Paragraph("<br/><b>1. Statistiques par maladie :</b><br/><br/>", styles['Normal']))
+            content.append(table_stats)
+            content.append(Paragraph("<br/><br/>", styles['Normal']))
+
+            # Tableau résultats labo
+            labo_data = [["Maladie", "Date_resultat","Nature prelev","Ech reçus", "Positifs", "Non conformes","Commentaire","Labo", "service_labo","Type test"]]
+            labo_stats = foyers.filter(prelevement_envoye='OUI').values(
+                'maladie__Maladie',
+                'date_resultat',
+                'recommandations_suivi',
+                'service_labo',
+                'laboratoire__laboratoire',
+                'type_test_labo__test',
+                'nbre_echant_recu',
+                'nbre_echant_positif',
+                'nbre_echant_nonconforme',
+                'nature_prelevement'
+            )
+
+            for e in labo_stats:
+             labo_data.append([
+        Paragraph(e.get('maladie__Maladie', '-') or "-", styles['Normal']),
+        Paragraph(e.get('date_resultat').strftime('%d/%m/%Y') if e.get('date_resultat') else "-", styles['Normal']),
+        Paragraph(e.get('nature_prelevement', '-') or "-", styles['Normal']),
+        Paragraph(str(e.get('nbre_echant_recu') or 0), styles['Normal']),
+        Paragraph(str(e.get('nbre_echant_positif') or 0), styles['Normal']),
+        Paragraph(str(e.get('nbre_echant_nonconforme') or 0), styles['Normal']),
+        Paragraph(str(e.get('nbre_echant_inexploitable') or 0), styles['Normal']),
+        Paragraph(e.get('recommandations_suivi', '-') or "-", styles['Normal']),
+        Paragraph(e.get('laboratoire__laboratoire', '-') or "-", styles['Normal']),
+        Paragraph(e.get('service_labo', '-') or "-", styles['Normal']),
+        Paragraph(e.get('type_test_labo__test', '-') or "-", styles['Normal']),
+    ])
+
+            table_labo = Table(labo_data, colWidths=[80]*9)
+            table_labo.setStyle(TableStyle([
+                ('BACKGROUND', (0,0), (-1,0), colors.darkblue),
+                ('TEXTCOLOR', (0,0), (-1,0), colors.white),
+                ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+                ('GRID', (0,0), (-1,-1), 1, colors.black),
+                ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+                ('BACKGROUND', (0,1), (-1,-1), colors.whitesmoke),
+                ('FONTSIZE', (0,0), (-1,-1), 7),
+            ]))
+            content.append(Paragraph("<br/><b>2. Résultats des laboratoires :</b><br/><br/>", styles['Normal']))
+            
+            nb_total = foyers.count()
+            nb_sans_resultat = foyers.filter(resultat_laboratoire='NON', prelevement_envoye='OUI').count()
+            nb_sans_recommandation = foyers.filter(recommandations_suivi__isnull=True).count()
+            content.append(Paragraph(
+                f"<b><font color='orange'>Complétude : </font></b> "
+                f"{nb_sans_resultat} foyers ont des prélèvements envoyés mais sans résultats de labo.<br/>"
+                f"{nb_sans_recommandation} foyers sans recommandations de suivi renseignées.",
+                styles['Normal']
+            ))
+            content.append(Paragraph("<br/><br/><br/>", styles['Normal']))
+            content.append(table_labo)
+            content.append(Spacer(1, 12))
 
             # Tableau récapitulatif
+            content.append(Paragraph("<br/><b>3.Situation par localité :</b><br/><br/>", styles['Normal']))
+         
             if foyers is not None:
-                    if not region_id or (not region_id  and not departement_id ) :
-                        data = [["Régions","Localisations","Maladies", "Sensibles", "Malades", "Morts","Vaccinés","Traités","Quarantaines", "Abattus","Mesures prises","Resultat Labo","Com. Labo"]]
-                        for foyer in foyers:
-                            data.append([
+                if not region_id or (not region_id and not departement_id):
+                    data = [["Régions","Localisations","Maladies", "Sensibles", "Malades", "Morts","Vaccinés","Traités","Quarantaines", "Abattus","Mesures prises","Resultat Labo","Com. Labo"]]
+                    for foyer in foyers:
+                        data.append([
                             Paragraph(foyer.region.Nom, styles['Normal']),
                             Paragraph(f"{foyer.localite} ({foyer.lieu_suspicion})", styles['Normal']),
-                             #Paragraph(foyer.lieu_suspicion, styles['Normal']),
                             Paragraph(foyer.maladie.Maladie, styles['Normal']),
                             Paragraph(str(foyer.effectif_troupeau), styles['Normal']),
                             Paragraph(str(foyer.nbre_sujets_malade), styles['Normal']),
@@ -688,75 +770,68 @@ def generer_bulletin(request):
                             Paragraph(str(foyer.nbre_sujets_abattus), styles['Normal']),
                             Paragraph(", ".join(foyer.mesure_controle), styles['Normal']),
                             Paragraph(str(foyer.resultat_laboratoire), styles['Normal']),
-                            Paragraph(str(foyer.Commentaire_labo), styles['Normal'])
+                            Paragraph(str(foyer.recommandations_suivi), styles['Normal'])
+                        ])
+                elif region_id and not departement_id:
+                    data = [["Départements","Localisations","Maladies", "Sensibles", "Malades", "Morts","Vaccinés","Traités","Quarantaines", "Abattus","Mesures prises","Resultat Labo","Com.Labo"]]
+                    for foyer in foyers:
+                        data.append([
+                            Paragraph(foyer.departement.Nom, styles['Normal']),
+                            Paragraph(f"{foyer.localite} ({foyer.lieu_suspicion})", styles['Normal']),
+                            Paragraph(foyer.maladie.Maladie, styles['Normal']),
+                            Paragraph(str(foyer.effectif_troupeau), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_malade), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_morts), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_vaccines), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_traites), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_en_quarantaine), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_abattus), styles['Normal']),
+                            Paragraph(", ".join(foyer.mesure_controle), styles['Normal']),
+                            Paragraph(str(foyer.resultat_laboratoire), styles['Normal']),
+                            Paragraph(str(foyer.recommandations_suivi), styles['Normal'])
+                        ])
+                elif region_id and departement_id:
+                    data = [["Communes","Localisations","Maladies", "Sensibles", "Malades", "Morts","Vaccinés","Traités","Quarantaines", "Abattus","Mesures prises","Resultat Labo","Com.Labo"]]
+                    for foyer in foyers:
+                        data.append([
+                            Paragraph(foyer.commune.Nom(), styles['Normal']),
+                            Paragraph(f"{foyer.localite} ({foyer.lieu_suspicion})", styles['Normal']),
+                            Paragraph(foyer.maladie.Maladie, styles['Normal']),
+                            Paragraph(str(foyer.effectif_troupeau), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_malade), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_morts), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_vaccines), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_traites), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_en_quarantaine), styles['Normal']),
+                            Paragraph(str(foyer.nbre_sujets_abattus), styles['Normal']),
+                            Paragraph(", ".join(foyer.mesure_controle), styles['Normal']),
+                            Paragraph(str(foyer.resultat_laboratoire), styles['Normal']),
+                            Paragraph(str(foyer.recommandations_suivi), styles['Normal'])
                         ])
 
-                    elif region_id and not departement_id:
-                    
-                        data = [["Départements","Localisations","Maladies", "Sensibles", "Malades", "Morts","Vaccinés","Traités","Quarantaines", "Abattus","Mesures prises","Resultat Labo","Com.Labo"]]
-                        for foyer in foyers:
-                            data.append([
-                                Paragraph(foyer.departement.Nom, styles['Normal']),
-                                Paragraph(f"{foyer.localite} ({foyer.lieu_suspicion})", styles['Normal']),
-                                  # Paragraph(foyer.lieu_suspicion, styles['Normal']),
-                                Paragraph(foyer.maladie.Maladie, styles['Normal']),
-                                Paragraph(str(foyer.effectif_troupeau), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_malade), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_morts), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_vaccines), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_traites), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_en_quarantaine), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_abattus), styles['Normal']),
-                                Paragraph(", ".join(foyer.mesure_controle), styles['Normal']),
-                                Paragraph(str(foyer.resultat_laboratoire), styles['Normal']),
-                                 Paragraph(str(foyer.Commentaire_labo), styles['Normal'])
-                            ])
-
-                        
-                    elif region_id and departement_id:
-                        data = [["Communes","Localisations","Maladies", "Sensibles", "Malades", "Morts","Vaccinés","Traités","Quarantaines", "Abattus","Mesures prises","Resultat Labo","Com.Labo"]]
-                        for foyer in foyers:
-                            data.append([
-                                Paragraph(foyer.commune.Nom(), styles['Normal']),
-                                Paragraph(f"{foyer.localite} ({foyer.lieu_suspicion})", styles['Normal']),
-                                #Paragraph(foyer.lieu_suspicion, styles['Normal']),
-                                Paragraph(foyer.maladie.Maladie, styles['Normal']),
-                                Paragraph(str(foyer.effectif_troupeau), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_malade), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_morts), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_vaccines), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_traites), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_en_quarantaine), styles['Normal']),
-                                Paragraph(str(foyer.nbre_sujets_abattus), styles['Normal']),
-                                Paragraph(", ".join(foyer.mesure_controle), styles['Normal']),
-                                Paragraph(str(foyer.resultat_laboratoire), styles['Normal']),
-                                 Paragraph(str(foyer.Commentaire_labo), styles['Normal'])
-                            ])
-                        
-                       
-                    
-                
             table = Table(data, colWidths=[60, 60, 80, 80, 50, 50, 50, 50, 50, 50, 60, 100,80])
             table.setStyle(TableStyle([
-                    ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
-                    ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
-                    ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                    ('GRID', (0, 0), (-1, -1), 1, colors.black),
-                    ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                    ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
-                    ('FONTSIZE', (0, 0), (-1, -1), 8),  # Réduire la taille de la police
-                ]))
+                ('BACKGROUND', (0,0), (-1,0), colors.grey),
+                ('TEXTCOLOR', (0,0), (-1,0), colors.whitesmoke),
+                ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+                ('GRID', (0,0), (-1,-1), 1, colors.black),
+                ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+                ('BACKGROUND', (0,1), (-1,-1), colors.beige),
+                ('FONTSIZE', (0,0), (-1,-1), 8),
+            ]))
             content.append(table)
 
-            # Générer le PDF
+            # Génération finale du PDF
             doc.build(content)
             pdf = buffer.getvalue()
             buffer.close()
             response.write(pdf)
             return response
 
-    # Rendu du template avec le message d'erreur (le cas échéant)
-    return render(request, 'Foyer/bulletin.html', {'form': form, 'error_message': error_message})
+    return render(request, 'Foyer/bulletin.html', {
+        'form': form,
+        'error_message': error_message
+    })
 
 #dashbord
 
@@ -886,9 +961,13 @@ def dashboardFoyer(request):
     average_result_delay = f"{average_result_delay.days} jours et {average_result_delay.seconds // 3600} heures"
     
     region = Region.objects.filter(id=region_session)
+    map_html = generer_carte_foyers(foyers)
+    resultats = calcul_indicateurs_foyers(foyers)
     context = {
         'form': form,
         'foyers': foyers,
+        'map_html':map_html,
+        'resultats':resultats,
         'Graph_taux': Graph_taux,
         'chart_data': chart_data,
         'chart_data2': chart_data2,
@@ -1259,8 +1338,6 @@ def generate_foyers_by_commune_scatter_plot(foyers):
     return convert_plot_to_base64(fig)
 
 
-###########################################################
-###########################################################
 
 def convert_plot_to_base64(fig):
     # Convertit un graphique matplotlib en base64 pour l'affichage dans le template
@@ -1304,7 +1381,6 @@ def export_foyer_excel(request):
     
     foyers = Foyer.objects.filter(filtres)
     form = PeriodeRapportForm(request.POST or None, region_session=region_session)
-    foyers_par_maladie = defaultdict(list)
 
     if request.method == 'POST' and form.is_valid():
         periode_type = form.cleaned_data['periode_type']
@@ -1315,86 +1391,232 @@ def export_foyer_excel(request):
         start_date, end_date = calculate_date_range(periode_type, annee, form, today)
         foyers = apply_filters(foyers, start_date, end_date, maladieSelectione, regionSelectione)
 
-        # Exportation Excel
         response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         response['Content-Disposition'] = 'attachment; filename=foyers.xlsx'
         wb = Workbook()
         ws = wb.active
         ws.title = "Foyers"
 
-        columns =['ID', 'Date de Rapportage', 'Espèce', 'Maladie', 'Région', 'Département', 'Commune', 'Localité',
-            'Lieu de Suspicion', 'Nom du Lieu de Suspicion', 'Longitude', 'Latitude', 'Effectif Troupeau',
-            'Nombre de Sujets Malades', 'Nombre de Sujets Morts', 'Nombre de Sujets Traités', 'Nombre de Sujets Vaccinés',
-            'Nombre de Sujets en Quarantaine', 'Nombre de Sujets Abattus', 'Nombre de Cas de Morsure Humains',
-            'Nombre de Cas de Morsure Animaux', 'Mesures de Contrôle', 'Prélèvement Envoyé', 'Date envoi Prélèvement',
-            'Nature du Prélèvement', 'Vaccinations Récentes', 'Maladie de Vaccination', 'Date de Vaccination',
-            'Résultat du Laboratoire', 'Date de Réception du Prélèvement', 'Date des Résultats', 'Nombre Échantillons Reçus',
-            'Nombre Échantillons Positifs', 'Nombre Échantillons Inexploitables', 'Laboratoire', 'Type de Test Labo',
-            'Commentaire Labo', 'Chiffre KBT'
+        # En-têtes
+        columns = [
+            'ID', 'Date de Rapportage', 'Espèce', 'Maladie', 'Région', 'Département', 'Commune', 'Localité',
+            'Lieu de Suspicion', 'Nom du Lieu', 'Longitude', 'Latitude', 'Effectif Troupeau',
+            'Nb Sujets Malades', 'Nb Sujets Morts', 'Nb Cas Morsure Humains', 'Nb Cas Morsure Animaux',
+            'Mesures de Contrôle', 'Nb Sujets Traités', 'Nb Sujets Vaccinés', 'Nb Sujets en Quarantaine',
+            'Nb Sujets Abattus', 'Vaccinations Récentes', 'Maladie de Vaccination', 'Date de Vaccination',
+            'Nature Prélèvement', 'Prélèvement Envoyé', 'Date Envoi Prélèvement', 'Date Réception Prélèvement',
+            'Date Résultat', 'Résultat Labo', 'Laboratoire', 'Service Labo', 'Type de Test Labo',
+            'Nb Échantillons Reçus', 'Nb Échantillons Positifs', 'Nb Échantillons Inexploitables',
+            'Nb Échantillons Non conformes', 'Absence de Réactifs', 'Résultats Non Conformes',
+            'Recommandations / Suivi', 'Fichier Résultat', 'Chiffre KBT', 'ID Kobo'
         ]
         ws.append(columns)
 
         for foyer in foyers:
             ws.append([
-                foyer.id, foyer.date_rapportage, str(foyer.espece), str(foyer.maladie), str(foyer.region), str(foyer.departement),
-                str(foyer.commune), foyer.localite, foyer.lieu_suspicion, foyer.nom_lieu_suspicion, foyer.longitude,
-                foyer.latitude, foyer.effectif_troupeau, foyer.nbre_sujets_malade, foyer.nbre_sujets_morts,
-                foyer.nbre_sujets_traites, foyer.nbre_sujets_vaccines, foyer.nbre_sujets_en_quarantaine,
-                foyer.nbre_sujets_abattus, foyer.nbre_des_cas_de_morsure_humains, foyer.nbre_des_cas_de_morsure_animaux,
-                ', '.join(foyer.mesure_controle), foyer.prelevement_envoye, foyer.date_envoi_prelevement,
-                ', '.join(foyer.nature_prelevement), foyer.vaccinations_recentes, str(foyer.maladie_vaccination),
-                foyer.date_vaccination, foyer.resultat_laboratoire, foyer.date_reception_prelevement,
-                foyer.date_resultat, foyer.nbre_echant_recu, foyer.nbre_echant_positif, foyer.nbre_echant_inexploitable,
-                str(foyer.laboratoire), str(foyer.type_test_labo), foyer.Commentaire_labo, foyer.chiffre_kbt
+                foyer.id,
+                foyer.date_rapportage,
+                str(foyer.espece),
+                str(foyer.maladie),
+                str(foyer.region),
+                str(foyer.departement),
+                str(foyer.commune),
+                foyer.localite,
+                foyer.get_lieu_suspicion_display() if foyer.lieu_suspicion else '',
+                foyer.nom_lieu_suspicion,
+                foyer.longitude,
+                foyer.latitude,
+                foyer.effectif_troupeau,
+                foyer.nbre_sujets_malade,
+                foyer.nbre_sujets_morts,
+                foyer.nbre_des_cas_de_morsure_humains,
+                foyer.nbre_des_cas_de_morsure_animaux,
+                ', '.join(foyer.mesure_controle or []),
+                foyer.nbre_sujets_traites,
+                foyer.nbre_sujets_vaccines,
+                foyer.nbre_sujets_en_quarantaine,
+                foyer.nbre_sujets_abattus,
+                foyer.vaccinations_recentes,
+                str(foyer.maladie_vaccination) if foyer.maladie_vaccination else '',
+                foyer.date_vaccination,
+                ', '.join(foyer.nature_prelevement or []),
+                foyer.prelevement_envoye,
+                foyer.date_envoi_prelevement,
+                foyer.date_reception_prelevement,
+                foyer.date_resultat,
+                foyer.resultat_laboratoire,
+                str(foyer.laboratoire) if foyer.laboratoire else '',
+                foyer.get_service_labo_display() if foyer.service_labo else '',
+                str(foyer.type_test_labo) if foyer.type_test_labo else '',
+                foyer.nbre_echant_recu,
+                foyer.nbre_echant_positif,
+                foyer.nbre_echant_inexploitable,
+                foyer.nbre_echant_nonconforme,
+                'OUI' if foyer.absence_reactifs else 'NON',
+                'OUI' if foyer.resultats_nonconformes else 'NON',
+                foyer.recommandations_suivi,
+                foyer.fichier_resultat.url if foyer.fichier_resultat else '',
+                'OUI' if foyer.chiffre_kbt else 'NON',
+                foyer.idkobo
             ])
         
         wb.save(response)
         return response
+    
+    map_html = generer_carte_foyers(foyers)
+    return render(request, 'Foyer/export_foyer_maladies.html', {'form': form, 'map_html': map_html})
+############################################################################################
+# Map pour les foyers
+############################################################################################
+import os
+import json
+from collections import defaultdict
+from folium import Map, Circle, Element, TileLayer, GeoJson
+import matplotlib.cm as cm
+import matplotlib.colors as mcolors
 
-    # Regroupement des foyers par maladie
-    for foyer in foyers:
+def generer_carte_foyers(foyers_queryset):
+    foyers_par_maladie = defaultdict(list)
+    coords = []
+
+    for foyer in foyers_queryset:
+        if foyer.latitude and foyer.longitude:
+            coords.append((foyer.latitude, foyer.longitude))
         if foyer.maladie:
             foyers_par_maladie[foyer.maladie.Maladie].append(foyer)
 
-    # Initialisation de la carte centrée sur une zone par défaut
-    map_center = [15.0, -3.0] 
-    m = folium.Map(location=map_center, zoom_start=5)
+    # ✅ Centrage fixe sur le Tchad
+    m = Map(location=[15.0, 18.5], zoom_start=6.2, control_scale=True)
 
-    # Attribution des couleurs aux maladies
+    # ✅ Fond de carte moderne AVEC noms de villes
+    TileLayer(
+        tiles='https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+        attr='&copy; <a href="https://carto.com/">CartoDB</a>',
+        name='CartoDB Positron (Labels)',
+        control=False
+    ).add_to(m)
+
+    # ✅ Charger le fichier GeoJSON complet et extraire le Tchad uniquement
+    countries_path = os.path.join('static', 'geo', 'countries.geojson')  # adapte selon ton projet
+    if os.path.exists(countries_path):
+        with open(countries_path, 'r', encoding='utf-8') as f:
+            geo_data = json.load(f)
+
+        tchad_feature = next(
+            (feature for feature in geo_data['features']
+             if feature['properties'].get('ADMIN') == 'Chad' or feature['properties'].get('name') == 'Chad'),
+            None
+        )
+
+        if tchad_feature:
+            GeoJson(
+                tchad_feature,
+                name='Tchad',
+                style_function=lambda x: {
+                    'fillColor': '#ffffff',
+                    'color': '#000000',
+                    'weight': 2,
+                    'fillOpacity': 0.05
+                }
+            ).add_to(m)
+
+    # ✅ Attribution des couleurs par maladie
     unique_maladies = list(foyers_par_maladie.keys())
     colormap = cm.get_cmap('tab20', len(unique_maladies))
-    maladie_colors = {maladie: mcolors.to_hex(colormap(i)) for i, maladie in enumerate(unique_maladies)}
+    maladie_colors = {
+        maladie: mcolors.to_hex(colormap(i)) for i, maladie in enumerate(unique_maladies)
+    }
 
-    # Ajout de la légende
-    legend_html = '<div style="position: fixed; bottom: 50px; left: 50px; width: 220px; height: auto; background-color: white; z-index:9999; font-size:14px; border:2px solid grey; padding: 10px;">'
+    # ✅ Légende HTML personnalisée
+    legend_html = '<div style="position: fixed; bottom: 50px; left: 50px; width: 230px; background-color: white; z-index:9999; font-size:14px; border:2px solid grey; padding: 10px;">'
     legend_html += '<b>Légende des Maladies</b><br>'
     for maladie, color in maladie_colors.items():
         nombre_foyers = len(foyers_par_maladie[maladie])
-        legend_html += f'<i style="background:{color};width:20px;height:20px;display:inline-block;"></i> {maladie} ({nombre_foyers})<br>'
+        legend_html += f'<i style="background:{color};width:16px;height:16px;display:inline-block;margin-right:5px;"></i> {maladie} ({nombre_foyers})<br>'
     legend_html += '</div>'
-    m.get_root().html.add_child(folium.Element(legend_html))
+    m.get_root().html.add_child(Element(legend_html))
 
-    # Ajout des marqueurs des foyers avec leurs coordonnées exactes
+    # ✅ Ajouter les cercles des foyers
     for maladie, foyers_list in foyers_par_maladie.items():
         for foyer in foyers_list:
-            if foyer.longitude and foyer.latitude:
-                folium.Circle(
+            if foyer.latitude and foyer.longitude:
+                Circle(
                     location=[foyer.latitude, foyer.longitude],
                     radius=10000,
                     color=maladie_colors[maladie],
                     fill=True,
                     fill_color=maladie_colors[maladie],
-                    popup=(
-                        f"Maladie: {maladie}<br>"
-                        f"Localisation: {foyer.localite} ({foyer.commune}, {foyer.region})<br>"
-                        f"Effectif Troupeau: {foyer.effectif_troupeau}<br>"
-                        f"Sujets Malades: {foyer.nbre_sujets_malade}<br>"
-                        f"Sujets Morts: {foyer.nbre_sujets_morts}"
-                    )
+                    popup=(f"<b>Maladie :</b> {maladie}<br>"
+                           f"<b>Localisation :</b> {foyer.localite} ({foyer.commune}, {foyer.region})<br>"
+                           f"<b>Effectif :</b> {foyer.effectif_troupeau}<br>"
+                           f"<b>Malades :</b> {foyer.nbre_sujets_malade}<br>"
+                           f"<b>Morts :</b> {foyer.nbre_sujets_morts}")
                 ).add_to(m)
-    
-    map_html = m._repr_html_()
-    return render(request, 'Foyer/export_foyer_maladies.html', {'form': form, 'map_html': map_html})
+
+    return m._repr_html_()
+
+################################################################################
+################Calcul des indicateurs sur les delais###########################
+################################################################################
+from django.db.models import F, ExpressionWrapper, DurationField, FloatField, Case, When, Value
+from django.db.models.functions import Cast
+from django.db.models import Avg
+def calcul_indicateurs_foyers(foyers_queryset):
+    """
+    Calcule les indicateurs de délais et de qualité des foyers à partir d'un queryset Foyer.
+    Retourne un dictionnaire contenant les foyers annotés et les délais moyens en jours.
+    """
+    foyers_annotes = foyers_queryset.annotate(
+        delai_prelevement_reception=ExpressionWrapper(
+            F('date_reception_prelevement') - F('date_rapportage'),
+            output_field=DurationField()
+        ),
+        delai_envoi_resultat=ExpressionWrapper(
+            F('date_resultat') - F('date_envoi_prelevement'),
+            output_field=DurationField()
+        ),
+        delai_total=ExpressionWrapper(
+            F('date_resultat') - F('date_rapportage'),
+            output_field=DurationField()
+        ),
+        taux_positif=ExpressionWrapper(
+            Cast(F('nbre_echant_positif'), FloatField()) * 100.0 / Case(
+                When(nbre_echant_recu__gt=0, then=F('nbre_echant_recu')),
+                default=Value(1)
+            ),
+            output_field=FloatField()
+        ),
+        taux_nonconforme=ExpressionWrapper(
+            Cast(F('nbre_echant_nonconforme'), FloatField()) * 100.0 / Case(
+                When(nbre_echant_recu__gt=0, then=F('nbre_echant_recu')),
+                default=Value(1)
+            ),
+            output_field=FloatField()
+        ),
+        taux_inexploitable=ExpressionWrapper(
+            Cast(F('nbre_echant_inexploitable'), FloatField()) * 100.0 / Case(
+                When(nbre_echant_recu__gt=0, then=F('nbre_echant_recu')),
+                default=Value(1)
+            ),
+            output_field=FloatField()
+        )
+    )
+
+    moyennes = foyers_annotes.aggregate(
+        moy_delai_prelevement_reception=Avg('delai_prelevement_reception'),
+        moy_delai_envoi_resultat=Avg('delai_envoi_resultat'),
+        moy_delai_total=Avg('delai_total'),
+    )
+
+    def to_days(td):
+        return round(td.total_seconds() / 86400, 2) if td else None
+
+    return {
+        'foyers': foyers_annotes,
+        'moy_delai_prelevement_reception': to_days(moyennes['moy_delai_prelevement_reception']),
+        'moy_delai_envoi_resultat': to_days(moyennes['moy_delai_envoi_resultat']),
+        'moy_delai_total': to_days(moyennes['moy_delai_total']),
+    }
 
 
 class FoyerViewSet(viewsets.ModelViewSet):
@@ -1760,7 +1982,7 @@ def create_fictitious_foyers(num_entries=1000):
             nbre_echant_inexploitable=random.randint(0, 2),
             laboratoire=random.choice(laboratoires),
             type_test_labo=random.choice(type_tests),
-            Commentaire_labo=f"Commentaire{random.randint(1, 100)}",
+            recommandations_suivi=f"Commentaire{random.randint(1, 100)}",
             chiffre_kbt=random.choice([True, False])
         )
         foyer.save()

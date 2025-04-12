@@ -4,6 +4,27 @@ from Region.models import Region
 from Departement.models import Departement
 from Commune.models import Commune
 
+
+
+
+class EmailNotification(models.Model):
+    NIVEAU_CHOICES = [
+        ("departemental", "Départemental"),
+        ("regional", "Régional"),
+        ("central", "Central"),
+        ("ordre", "Ordre des vétérinaires"),
+        ("ministere", "Ministère"),
+    ]
+
+    niveau = models.CharField(max_length=50, choices=NIVEAU_CHOICES)
+    email = models.EmailField()
+    region = models.ForeignKey(Region, null=True, blank=True, on_delete=models.SET_NULL)
+    departement = models.ForeignKey(Departement, null=True, blank=True, on_delete=models.SET_NULL)
+    actif = models.BooleanField(default=True)
+
+    def __str__(self):
+        return f"{self.email} ({self.niveau})"
+
 class CategorieActe(models.Model):
     code = models.CharField(max_length=50, unique=True)
     nom = models.CharField(max_length=255)
@@ -54,12 +75,13 @@ class DemandeActe(models.Model):
         ("rejete", "Rejeté"),
         ("delivre", "Délivré")
     ], default="en_cours")
+    document_final = models.FileField(upload_to='documents_actes_signes/', blank=True, null=True)
     date_soumission = models.DateTimeField(auto_now_add=True)
 
     # Champs spécifiques par catégorie
     nom_etablissement = models.CharField(max_length=255, blank=True, null=True)  # pour les établissements
-    type_import = models.CharField(max_length=255, blank=True, null=True)  # pour import/export
-    type_transformation = models.CharField(max_length=255, blank=True, null=True)  # pour transformation
+    nom_produit_importe_ou_exporte = models.CharField(max_length=255, blank=True, null=True)  # pour import/export
+    nom_unité_transformation = models.CharField(max_length=255, blank=True, null=True)  # pour transformation
 
     def __str__(self):
         return f"Demande de {self.acte.nom} - {self.user.username}"
@@ -92,3 +114,17 @@ class SuiviDemande(models.Model):
 
     def __str__(self):
         return f"{self.niveau} - {self.statut} ({self.demande.id})"
+
+class AffectationSuivi(models.Model):
+    demande = models.ForeignKey(DemandeActe, on_delete=models.CASCADE, related_name='affectations')
+    agent = models.ForeignKey(User, on_delete=models.CASCADE, related_name='demandes_affectees')
+    emetteur = models.ForeignKey(User, on_delete=models.CASCADE, related_name='demandes_attribuees')
+    commentaire = models.TextField(blank=True, null=True)
+    date_attribution = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        unique_together = ('demande', 'agent')
+        verbose_name = "Affectation de suivi"
+        verbose_name_plural = "Affectations de suivi"
+
+    def __str__(self):
+        return f"{self.demande} affectée à {self.agent.get_full_name()}"

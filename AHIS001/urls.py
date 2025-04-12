@@ -22,6 +22,7 @@ urlpatterns = [
     path('', include('gestion_absences.urls')),
     path('', include('Campagne.urls')),
     path('', include('seroPPR.urls')),
+    path('', include('actes_admin.urls')),
     
    
     

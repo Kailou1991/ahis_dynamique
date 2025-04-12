@@ -48,6 +48,7 @@ from ChiffreVaccination.views import*
 from Foyer.views import *
 from Personnel.views import*
 from produit.views import*
+from actes_admin.views import liste_demandes
  ################################kobo connections########################
 def get_kobo_credentials(user):
     """Récupère les URLs et tokens pour tous les formulaires KoboToolbox d'un utilisateur donné."""
@@ -386,6 +387,13 @@ def rh_admin_view(request):
     return render(request, 'profil/rh_admin.html')
 
 
+@group_required('Agent de suivi de demande')
+def agent_suivi_admin_view(request):
+    context = liste_demandes(request)
+    if isinstance(context, HttpResponse):
+     return context
+
+
 #redirection des utilisateurs
 def login_view(request):
     if request.method == 'POST':
@@ -412,6 +420,8 @@ def login_view(request):
                 return redirect('superviseur_admin')
             elif user.groups.filter(name='RH admin').exists():
                 return redirect('rh_admin')
+            elif user.groups.filter(name='Agent de suivi de demande').exists():
+                return redirect('agent_suivi_admin')
             else:
                 return redirect('login')  # Redirection par défaut
         else:

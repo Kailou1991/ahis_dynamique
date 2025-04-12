@@ -235,21 +235,10 @@
                        </li>
                        {% endif %}
                        {% endwith %}
-                        <li class="treeview">
-                            <a href="#">
-                                <i class="fa fa-folder"></i> <span>Gestion des documents</span>
-                                <i class="fa fa-angle-left pull-right"></i>
-                            </a>
-                            <ul class="treeview-menu">
-                                <li><a href="{% url 'document_list' %}"><i class="fa fa-angle-double-right"></i>Enregistrement</a></li>
-                                <li><a href="#"><i class="fa fa-angle-double-right"></i> Liste des documents</a></li>
-                                 </ul>
-                                
-                                
-
+                      
 
                         {% with user.groups.all|first as first_group %}
-                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Directeur de la Santé Animale' %}
+                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Agent de suivi de demande' or first_group.name == 'Directeur de la Santé Animale' %}
      
                                  
                         <li class="treeview">
@@ -257,15 +246,27 @@
                                 <i class="fa fa-ambulance"></i> <span>Actes administratifs</span>
                                 <i class="fa fa-angle-left pull-right"></i>
                             </a>
+                            
                             <ul class="treeview-menu">
-                             <li><a href="#"><i class="fa fa-angle-double-right"></i> Liste des demandes</a></li>
-                             <li><a href="#"><i class="fa fa-angle-double-right"></i>Suivi de la validation</a></li>
+                             <li><a href="{% url 'liste_demandes' %}"><i class="fa fa-angle-double-right"></i> Liste des demandes</a></li>
+                             <li><a href="#"><i class="fa fa-angle-double-right"></i>Suivi des demandes</a></li>
                              <li><a href="#"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
                              <li><a href="#"><i class="fa fa-angle-double-right"></i>Exportation de données</a></li>
                          </ul>
                         </li>
                         {% endif %}
                         {% endwith %}
+                        <li class="treeview">
+                            <a href="#">
+                                <i class="fa fa-folder"></i> <span>Gestion des documents</span>
+                                <i class="fa fa-angle-left pull-right"></i>
+                            </a>
+                            <ul class="treeview-menu">
+                                <li><a href="{% url 'document_list' %}"><i class="fa fa-angle-double-right"></i>Enregistrement</a></li>
+                                  </ul>
+                                
+                        </li>  
+
 
                                 {% with user.groups.all|first as first_group %}
                                  {% if first_group.name == 'Administrateur Système' %}

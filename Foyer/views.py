@@ -73,8 +73,7 @@ from datetime import date
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance','Directeur de la Santé Animale')
 def foyer_list(request):
     #create_fictitious_foyers(num_entries=1000)
-    print('request.user:::::::::::::::::::::')
-    print(request.user)
+    
     if (request.user.groups.filter(name='Administrateur Système').exists() or 
         request.user.groups.filter(name='Animateur de la Surveillance').exists() or 
         request.user.groups.filter(name='Directeur de la Santé Animale').exists()):

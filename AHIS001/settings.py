@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     'django.contrib.humanize',
     'rest_framework',
     'multiselectfield',
+    'crispy_forms',
+    'crispy_bootstrap5',
     "Region",
     "Commune",
     "Departement",
@@ -81,6 +83,8 @@ INSTALLED_APPS = [
 
 
 ]
+CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
+CRISPY_TEMPLATE_PACK = "bootstrap5"
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -194,12 +198,12 @@ REST_FRAMEWORK = {
 
 # settings.py
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.example.com'
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = 'your-email@example.com'
-EMAIL_HOST_PASSWORD = 'your-email-password'
-DEFAULT_FROM_EMAIL = 'webmaster@example.com'
+EMAIL_HOST = 'ssl0.ovh.net'
+EMAIL_PORT = 465
+EMAIL_USE_SSL = True  # Pour OVH avec SSL sur port 465
+EMAIL_HOST_USER = 'dnsv@koboserveur.net'
+EMAIL_HOST_PASSWORD = 'Mounkaila@1991'
+DEFAULT_FROM_EMAIL = 'dnsv@koboserveur.net'
 
 ###Authentification
 # settings.py

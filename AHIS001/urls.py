@@ -23,6 +23,7 @@ urlpatterns = [
     path('', include('Campagne.urls')),
     path('', include('seroPPR.urls')),
     path('', include('actes_admin.urls')),
+    path('api/', include('localisation_api.urls')),
     
    
     

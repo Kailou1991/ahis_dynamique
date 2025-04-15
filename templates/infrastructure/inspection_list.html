@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4" style="margin-left: 17%; max-width: 1000px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="text-primary text-center w-100">
+            📋 Inspections de l'infrastructure : <strong>{{ infrastructure.nom }}</strong>
+        </h2>
+        <a href="{% url 'inspection_create' %}" class="btn btn-success">+ Nouvelle inspection</a>
+    </div>
+
+    {% if inspections %}
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered align-middle shadow-sm" id="liste_Vaccination">
+            <thead class="table-light text-center">
+                <tr>
+                    <th>Date</th>
+                    <th>Inspecteur</th>
+                    <th>État avant</th>
+                    <th>État après</th>
+                    <th>Commentaire</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inspection in inspections %}
+                <tr>
+                    <td>{{ inspection.date_inspection }}</td>
+                    <td>{{ inspection.inspecteur }}</td>
+
+                    <!-- État précédent -->
+                    <td class="text-center">
+                        {% if inspection.etat_derniere_inspection %}
+                            <span class="badge bg-secondary">
+                                {{ inspection.etat_derniere_inspection }}
+                            </span>
+                        {% else %}
+                            <span class="badge bg-light text-muted border">
+                                {{ inspection.infrastructure.get_etat_initial_display }}
+                            </span>
+                        {% endif %}
+                    </td>
+
+                    <!-- État après inspection -->
+                    <td class="text-center">
+                        <span class="badge bg-{{ inspection.etat_inspection.libelle|lower|cut:' ' }}">
+                            {{ inspection.etat_inspection }}
+                        </span>
+                    </td>
+
+                    <!-- Commentaire -->
+                    <td>{{ inspection.commentaire|default:"—" }}</td>
+
+                    <!-- Actions -->
+                    <td class="text-center">
+                        <a href="{% url 'inspection_detail' inspection.pk %}" class="btn btn-sm btn-info me-1">👁️Détails</a>
+                        <a href="{% url 'inspection_update' inspection.pk %}" class="btn btn-sm btn-warning me-1">✏️Editer</a>
+                        <a href="{% url 'inspection_delete' inspection.pk %}" class="btn btn-sm btn-danger" onclick="return confirm('Confirmer la suppression ?');">🗑️Supprimer</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <div class="alert alert-warning">Aucune inspection enregistrée pour cette infrastructure.</div>
+    {% endif %}
+</div>
+{% endblock %}

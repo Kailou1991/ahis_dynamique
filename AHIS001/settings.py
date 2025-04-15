@@ -71,6 +71,7 @@ INSTALLED_APPS = [
    "gestion_documents",
    "seroPPR",
    "actes_admin",
+   "localisation_api",
 
    
     

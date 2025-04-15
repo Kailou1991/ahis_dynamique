@@ -1,59 +1,52 @@
 from django import forms
-from .models import Infrastructure, Region, Departement, Commune
+from .models import Infrastructure, Inspection, TypeFinancement
 
 class InfrastructureForm(forms.ModelForm):
+    type_financement = forms.ModelChoiceField(
+        queryset=TypeFinancement.objects.all(),
+        required=False,
+        label="Type de financement"
+    )
+
     class Meta:
         model = Infrastructure
         fields = '__all__'
         widgets = {
-            'type_proprietaire': forms.Select(attrs={'class': 'form-control'}),
-            'type_infrastructure': forms.Select(attrs={'class': 'form-control'}),
-            'etat': forms.Select(attrs={'class': 'form-control'}),
             'date_construction': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
-            'capacite': forms.NumberInput(attrs={'class': 'form-control'}),
-            'unite_capacite': forms.Select(attrs={'class': 'form-control'}),
-            'latitude': forms.NumberInput(attrs={'step': 'any', 'class': 'form-control'}),
-            'longitude': forms.NumberInput(attrs={'step': 'any', 'class': 'form-control'}),
-            'date_derniere_inspection': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
-            'responsable_inspection': forms.TextInput(attrs={'class': 'form-control'}),
-            'commentaires': forms.Textarea(attrs={'class': 'form-control'}),
-            'nom_infrastructure': forms.TextInput(attrs={'class': 'form-control'}),
-            'nom_proprietaire': forms.TextInput(attrs={'class': 'form-control'}),
-            'adrresse_proprietaire': forms.TextInput(attrs={'class': 'form-control'}),
-            'grade_proprietaire': forms.TextInput(attrs={'class': 'form-control'}),
-            'autorisation_ouverture': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
-            'Document_autorisation_ouverture': forms.ClearableFileInput(attrs={'class': 'form-control'}),
-            'date_ouverture': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
-            'nbre_employer_creation': forms.NumberInput(attrs={'class': 'form-control'}),
-            'nbre_employer_actuelle': forms.NumberInput(attrs={'class': 'form-control'}),
-            'region': forms.Select(attrs={'class': 'form-control', 'id': 'region'}),
-            'departement': forms.Select(attrs={'class': 'form-control', 'id': 'departement'}),
-            'commune': forms.Select(attrs={'class': 'form-control', 'id': 'commune'}),
-            'localite': forms.TextInput(attrs={'class': 'form-control'}),
+            'date_naissance_proprietaire': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
         }
 
     def __init__(self, *args, **kwargs):
-        user = kwargs.pop('user', None)
-        session = kwargs.pop('session', None)
-        super(InfrastructureForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
+        for field_name, field in self.fields.items():
+            if not isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs.setdefault('class', 'form-control')
 
-        if user:
-            region_id = session.get('region_id') if session else None
-            departement_id = session.get('departement_id') if session else None
+    def clean(self):
+        cleaned_data = super().clean()
+        type_proprietaire = cleaned_data.get('type_proprietaire')
 
-            # Admin système: accès à toutes les régions et départements
-            if user.is_superuser:
-                self.fields['region'].queryset = Region.objects.all()
-                self.fields['departement'].queryset = Departement.objects.all()
-                self.fields['commune'].queryset = Commune.objects.all()
+        if type_proprietaire == 'PRIVEE':
+            required_fields = [
+                'nom_proprietaire', 'telephone_proprietaire', 'email_proprietaire',
+                'adresse_proprietaire', 'piece_identite_proprietaire', 'numero_piece_identite',
+                'sexe_proprietaire', 'date_naissance_proprietaire'
+            ]
 
-            # Admin régional: accès seulement à sa région
-            elif region_id:
-                self.fields['region'].queryset = Region.objects.filter(id=region_id)
-                self.fields['departement'].queryset = Departement.objects.filter(Region_id=region_id)
-                self.fields['commune'].queryset = Commune.objects.filter(DepartementID__Region_id=region_id)
+            for field_name in required_fields:
+                if not cleaned_data.get(field_name):
+                    self.add_error(field_name, "Ce champ est requis pour un propriétaire privé.")
 
-            # Admin départemental: accès seulement à son département
-            if departement_id:
-                self.fields['departement'].queryset = Departement.objects.filter(id=departement_id, Region_id=region_id)
-                self.fields['commune'].queryset = Commune.objects.filter(DepartementID_id=departement_id)
+class InspectionForm(forms.ModelForm):
+    class Meta:
+        model = Inspection
+        exclude = ['etat_derniere_inspection']
+        widgets = {
+            'date_inspection': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields:
+            if not isinstance(self.fields[field].widget, forms.CheckboxInput):
+                self.fields[field].widget.attrs['class'] = 'form-control'

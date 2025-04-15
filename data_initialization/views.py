@@ -237,56 +237,10 @@ def get_dashboard_context(request):
     Taux_realisation_PPR=calculer_taux_realisationDP(ppr_id,region_id=selected_region,campagne=selected_campagne)
     Taux_realisation_PPCB=calculer_taux_realisationDP(ppcb_id,region_id=selected_region,campagne=selected_campagne)
     #################### Carte infrastructure ############################################
-    infrastructures = Infrastructure.objects.all()
-    if region_id and departement_id:
-        infrastructures = infrastructures.filter(region=region_id, departement=departement_id)
-    elif region_id:
-        infrastructures = infrastructures.filter(region=region_id)
-
-    infrastructures_par_type = {}
-    for infra in infrastructures:
-        infrastructures_par_type.setdefault(infra.type_infrastructure, []).append(infra)
-
-    map_center = [15.0, -3.0]
-    m = folium.Map(location=map_center, zoom_start=5)
-    marker_cluster = MarkerCluster().add_to(m)
-
-    unique_types = list(infrastructures_par_type.keys())
-    colormap = cm.get_cmap('tab20', len(unique_types))
-    type_colors = {type_inf: mcolors.to_hex(colormap(i)) for i, type_inf in enumerate(unique_types)}
-
-    legend_html = '<div style="position: fixed; bottom: 50px; left: 50px; width: 300px; height: auto; background-color: white; z-index:9999; font-size:14px; border:2px solid grey; padding: 10px;"><b>Légende des Infrastructures</b><br>'
-    for type_inf, infra_list in infrastructures_par_type.items():
-        legend_html += f'<i style="background:{type_colors[type_inf]};width:20px;height:20px;display:inline-block;"></i> {type_inf} ({len(infra_list)})<br>'
-    legend_html += '</div>'
-    m.get_root().html.add_child(folium.Element(legend_html))
-
-    for type_inf, infra_list in infrastructures_par_type.items():
-        for infra in infra_list:
-            if infra.latitude is not None and infra.longitude is not None:
-                folium.Circle(
-                    location=[infra.latitude, infra.longitude],
-                    radius=5000 + infra.nbre_employer_actuelle * 1000,
-                    color=type_colors[type_inf],
-                    fill=True,
-                    fill_color=type_colors[type_inf],
-                    popup=f"Type: {type_inf}<br>Localité: {infra.localite} ({infra.commune}, {infra.region})<br>Employés: {infra.nbre_employer_actuelle}<br>État: {infra.etat}"
-                ).add_to(marker_cluster)
-
-    map_html = m._repr_html_()
-
-    # ✅ Création du tableau croisé dynamique (Répartition des infrastructures par type et état)
-    pivot_data = infrastructures.values('type_infrastructure', 'etat').annotate(count=Count('id'))
-
-    etats = ["MAUVAIS", "CONSTRUCTION", "NON_FONCTIONNEL", "FONCTIONNEL", "REHABILITATION"]
-    tableau_infrastructures = defaultdict(lambda: {etat: 0 for etat in etats})
-
-    for row in pivot_data:
-        tableau_infrastructures[row['type_infrastructure']][row['etat']] = row['count']
-
+   
     # Générer le contexte
     context = {
-        'map_html': map_html,
+        
         'TauxKBT_foyer': TauxKBT,
         'TauxPrev': TauxPrev,
         'TauxResultat': TauxResultat,
@@ -295,8 +249,6 @@ def get_dashboard_context(request):
         'total_foyers': total_foyers,
         'region_id': region_id,
         'departement_id': departement_id,
-        'etats': etats,
-        'tableau_infrastructures': dict(tableau_infrastructures),
         'taux_kbt_vaccination': taux_kbt_vaccination or 0,
         'Taux_realisation_PPR':Taux_realisation_PPR or 0,
         'Taux_realisation_PPCB':Taux_realisation_PPCB or 0,

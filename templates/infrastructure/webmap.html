@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4" style="margin-left: 17%; max-width: 90%;">
+    <h4 class="text-center text-primary mb-4">🗺️ Carte des Infrastructures vétérinaires</h4>
+
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <select id="etatFilter" class="form-control">
+                <option value="">-- Tous les états --</option>
+                {% for etat in etats %}
+                    <option value="{{ etat.libelle }}">{{ etat.libelle }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button id="exportBtn" class="btn btn-outline-success w-100">📥 Exporter JSON</button>
+        </div>
+    </div>
+
+    <div id="map" style="height: 600px;" class="shadow border rounded"></div>
+
+    <!-- Légende -->
+    <div class="mt-4 p-3 border rounded bg-light">
+        <h6 class="text-dark">🎨 Légende des états :</h6>
+        <ul class="list-unstyled d-flex flex-wrap gap-3">
+            {% for etat in etats %}
+            <li class="d-flex align-items-center">
+                <span class="me-2 rounded-circle" style="display:inline-block;width:20px;height:20px;background-color:#{{ forloop.counter0|stringformat:'06d'|slice:'-6'|add:forloop.counter0|stringformat:'x'|slice:'0:6' }};"></span>
+                {{ etat.libelle }}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+{{ etats_couleurs|json_script:"etat-couleurs" }}
+
+<script>
+let map = L.map('map').setView([12.3, 1.5], 6);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '© OpenStreetMap'
+}).addTo(map);
+
+let layerGroup;
+let lastData = null;
+
+function loadGeoJSON(etat = '') {
+    if (layerGroup) layerGroup.clearLayers();
+
+    fetch(`/api/infrastructures/geojson/?etat=${etat}`)
+        .then(res => res.json())
+        .then(data => {
+            lastData = data;
+            const colorMap = JSON.parse(document.getElementById("etat-couleurs").textContent);
+            layerGroup = L.markerClusterGroup();
+
+            const geoJsonLayer = L.geoJSON(data, {
+                pointToLayer: function (feature, latlng) {
+                    const etat = feature.properties.etat.toLowerCase();
+                    const color = colorMap[etat] || "gray";
+
+                    return L.circleMarker(latlng, {
+                        radius: 7,
+                        fillColor: color,
+                        color: "#333",
+                        weight: 1,
+                        opacity: 1,
+                        fillOpacity: 0.8
+                    });
+                },
+                onEachFeature: function (feature, layer) {
+                    if (feature.properties && feature.properties.popup) {
+                        layer.bindPopup(feature.properties.popup);
+                    }
+                }
+            });
+
+            layerGroup.addLayer(geoJsonLayer);
+            map.addLayer(layerGroup);
+        });
+}
+
+// Initial load
+loadGeoJSON();
+
+// Filter by état
+document.getElementById("etatFilter").addEventListener("change", function () {
+    loadGeoJSON(this.value);
+});
+
+// Export to JSON
+document.getElementById("exportBtn").addEventListener("click", function () {
+    if (!lastData) return;
+    const blob = new Blob([JSON.stringify(lastData, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'infrastructures_export.json';
+    link.click();
+});
+</script>
+{% endblock %}

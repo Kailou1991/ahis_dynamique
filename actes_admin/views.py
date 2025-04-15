@@ -14,6 +14,12 @@ from data_initialization.decorators import group_required
 from django.db.models import OuterRef, Subquery
 from .models import AffectationSuivi
 from collections import OrderedDict
+from django.db.models import Count, F, Sum
+from datetime import timedelta
+from collections import defaultdict
+from .models import DemandeActe,Region, PieceAFournir,SuiviDemande, TypeActe, CategorieActe, AffectationSuivi
+import calendar
+
 
 
 def envoyer_email_confirmation(nom_complet, email, acte_nom, date_operation, niveau, statut, demande, cc_list=None):
@@ -102,19 +108,17 @@ def soumettre_demande(request):
 
         if form.is_valid() and request.POST.get('valider') == 'soumettre':
             demande = form.save(commit=False)
-            demande.user = request.user
             demande.save()
+
             for f in files:
                 Justificatif.objects.create(demande=demande, nom=f.name, fichier=f)
 
-            # Créer un suivi initial au niveau départemental
             suivi = SuiviDemande.objects.create(
                 demande=demande,
                 niveau="departemental",
                 statut="en_cours"
             )
 
-            # Récupération dynamique des emails selon le niveau et le département
             cc_depart = EmailNotification.objects.filter(
                 niveau="departemental",
                 departement=demande.departement,
@@ -132,16 +136,19 @@ def soumettre_demande(request):
                 cc_list=list(cc_depart)
             )
 
-            messages.success(request, f"✅ La demande a été soumise avec succès pour {request.user.get_full_name() or request.user.username}.")
-            return redirect('liste_demandes')
+            return render(request, 'actes/soumettre_demande.html', {
+                'form': DemandeActeForm(),
+                'confirmation': "✅ Votre demande a été soumise avec succès. Vous recevrez des notifications par e-mail à chaque étape du traitement."
+            })
         else:
-            messages.error(request, "❌ Erreur dans le formulaire. Veuillez corriger les champs en rouge.")
-
+            return render(request, 'actes/soumettre_demande.html', {
+                'form': form,
+                'erreur': "❌ Erreur dans le formulaire. Veuillez corriger les champs en rouge."
+            })
     else:
         form = DemandeActeForm()
 
     return render(request, 'actes/soumettre_demande.html', {'form': form})
-
 
 
 @login_required
@@ -530,3 +537,121 @@ def suivi_et_traitement_demande(request, pk):
         'suivis': suivis,
         'suivi_actuel': suivi_actuel,
     })
+
+
+
+# views.py
+def tableau_de_bord(request):
+    today = now().date()
+    first_day_of_month = today.replace(day=1)
+
+    departement_id = request.session.get("departement_id")
+    region_id = request.session.get("region_id") or request.GET.get("region")
+    regions = Region.objects.all()
+
+    demandes = DemandeActe.objects.all()
+    if departement_id:
+        demandes = demandes.filter(departement_id=departement_id)
+    if region_id:
+        demandes = demandes.filter(region_id=region_id)
+
+    total_demandes = demandes.count()
+    en_cours = demandes.filter(statut="en_cours").count()
+    validees = demandes.filter(statut="valide").count()
+    delivrees = demandes.filter(statut="delivre").count()
+    rejetees = demandes.filter(statut="rejete").count()
+    demandes_ce_mois = demandes.filter(date_soumission__gte=first_day_of_month).count()
+    recettes = demandes.filter(statut="delivre").aggregate(total=Sum("acte__prix"))['total'] or 0
+
+    # Moyennes de traitement
+    delais_par_niveau = []
+    niveaux = ["departemental", "regional", "ordre", "central"]
+    for niveau in niveaux:
+        suivis = SuiviDemande.objects.filter(niveau=niveau).order_by("demande", "date_action")
+        delais, demandes_suivies = [], set()
+        for suivi in suivis:
+            if (suivi.demande.id, niveau) not in demandes_suivies:
+                suivant = SuiviDemande.objects.filter(
+                    demande=suivi.demande, date_action__gt=suivi.date_action
+                ).order_by("date_action").first()
+                if suivant:
+                    delais.append((suivant.date_action - suivi.date_action).days)
+                    demandes_suivies.add((suivi.demande.id, niveau))
+        moyenne = round(sum(delais) / len(delais), 1) if delais else 0
+        delais_par_niveau.append({"niveau": niveau.title(), "moyenne": moyenne})
+
+    # Par catégorie
+    repartition_categories = demandes.values(
+        categorie_nom=F("categorie__nom")
+    ).annotate(total=Count("id")).order_by("-total")
+
+    # Évolution mensuelle
+    mois_fr = {
+        1: "Janvier", 2: "Février", 3: "Mars", 4: "Avril", 5: "Mai", 6: "Juin",
+        7: "Juillet", 8: "Août", 9: "Septembre", 10: "Octobre", 11: "Novembre", 12: "Décembre"
+    }
+    evolution = defaultdict(int)
+    for d in demandes:
+        date = d.date_soumission
+        evolution[f"{mois_fr[date.month]} {date.year}"] += 1
+    evolution = sorted(evolution.items())
+
+    # Recettes par type d’acte
+    recettes_par_type = demandes.filter(statut="delivre").values(
+        acte_nom=F("acte__nom")
+    ).annotate(montant=Sum("acte__prix")).order_by("-montant")
+
+    # Suivis en attente
+    seuil = now() - timedelta(days=3)
+    en_attente = SuiviDemande.objects.filter(statut="en_cours", date_action__lte=seuil)
+
+    # Top agents
+    top_agents = AffectationSuivi.objects.values(
+        nom=F("agent__first_name"),
+        prenom=F("agent__last_name")
+    ).annotate(nb=Count("demande")).order_by("-nb")[:5]
+
+    return render(request, "actes/dashboard.html", {
+        "total_demandes": total_demandes,
+        "en_cours": en_cours,
+        "validees": validees,
+        "delivrees": delivrees,
+        "rejetees": rejetees,
+        "recettes": recettes,
+        "demandes_ce_mois": demandes_ce_mois,
+        "repartition_categories": repartition_categories,
+        "evolution": evolution,
+        "delais_par_niveau": delais_par_niveau,
+        "recettes_par_type": recettes_par_type,
+        "en_attente": en_attente,
+        "top_agents": top_agents,
+        "regions": regions,
+        "region_id": region_id,
+    })
+
+
+
+
+def centre_aide_documents(request):
+    type_acte_id = request.GET.get("type_acte")
+
+    types_actes = TypeActe.objects.all()
+    pieces_qs = PieceAFournir.objects.select_related("type_acte", "type_acte__categorie")
+
+    if type_acte_id:
+        pieces_qs = pieces_qs.filter(type_acte_id=type_acte_id)
+
+    # Group by type_acte
+    pieces_grouped = {}
+    for piece in pieces_qs:
+        key = piece.type_acte
+        if key not in pieces_grouped:
+            pieces_grouped[key] = []
+        pieces_grouped[key].append(piece)
+
+    context = {
+        "types_actes": types_actes,
+        "pieces": pieces_grouped,
+        "type_acte_id": type_acte_id,
+    }
+    return render(request, "actes/centre_aide_documents.html", context)

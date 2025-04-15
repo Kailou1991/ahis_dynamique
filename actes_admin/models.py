@@ -56,7 +56,7 @@ class TypeActe(models.Model):
         return self.nom
 
 class DemandeActe(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE,null=True)
     nom = models.CharField(max_length=255)
     prenom = models.CharField(max_length=255)
     grade = models.CharField(max_length=100)
@@ -128,3 +128,13 @@ class AffectationSuivi(models.Model):
 
     def __str__(self):
         return f"{self.demande} affectée à {self.agent.get_full_name()}"
+    
+
+class PieceAFournir(models.Model):
+        type_acte = models.ForeignKey(TypeActe, on_delete=models.CASCADE, related_name="pieces")
+        nom_piece = models.CharField(max_length=255, verbose_name="Nom de la pièce")
+        description = models.TextField(blank=True, null=True, verbose_name="Description ou précision")
+        obligatoire = models.BooleanField(default=True, verbose_name="Obligatoire ?")
+
+def __str__(self):
+        return f"{self.nom_piece} ({'Obligatoire' if self.obligatoire else 'Optionnelle'})"

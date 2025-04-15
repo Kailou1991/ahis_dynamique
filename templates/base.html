@@ -36,6 +36,7 @@
             <a href="#" class="logo">
                 <img src="{% static 'img/logo_ahis.png' %}" alt="AHIS Logo" style="max-height: 60px;">
             </a>
+            {% if user.is_authenticated %}
             <!-- Header Navbar: style can be found in header.less -->
             <nav class="navbar navbar-static-top" role="navigation">
                 
@@ -248,9 +249,9 @@
                             </a>
                             
                             <ul class="treeview-menu">
-                             <li><a href="{% url 'liste_demandes' %}"><i class="fa fa-angle-double-right"></i> Liste des demandes</a></li>
-                             <li><a href="#"><i class="fa fa-angle-double-right"></i>Suivi des demandes</a></li>
-                             <li><a href="#"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
+                             <li><a href="{% url 'liste_demandes' %}"><i class="fa fa-angle-double-right"></i> Suivi des demandes</a></li>
+                             
+                             <li><a href="{% url 'tableau_de_bord_actes' %}"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
                              <li><a href="#"><i class="fa fa-angle-double-right"></i>Exportation de données</a></li>
                          </ul>
                         </li>
@@ -296,9 +297,20 @@
                                 
                         </li>
                     </ul>
+                    
                 </section>
                 <!-- /.sidebar -->
             </aside>
+            
+            {% else%}
+            
+            <a href="{% url 'centre_aide_documents' %}" style="display: flex; align-items: center; color: red; margin-top: 2%; font-size: 16px;">
+                <i class="fa fa-question-circle text-info me-2"></i>
+                <span class="fw-semibold">Centre d’aide (FAQ)</span>
+            </a>
+            
+                   
+                    {% endif %}
 
             {% block content %}
             
@@ -361,6 +373,10 @@
         tables.forEach(function(table) {
             new DataTable(table);
         });
+
+
+
+        
     });
 </script>
     </body>

@@ -13,6 +13,9 @@ urlpatterns = [
     path('affecter/<int:pk>/', views.affecter_demande, name='affecter_demande'),
     path('relancer/<int:pk>/<str:niveau>/', views.relancer_niveau, name='relancer_niveau'),
     path('suivi/<int:pk>/', views.suivi_et_traitement_demande, name='suivi_et_traitement_demande'),
+    path('dashboard-actes/', views.tableau_de_bord, name='tableau_de_bord_actes'),
+    path("centre-aide-documents/", views.centre_aide_documents, name="centre_aide_documents"),
+
 
 
 ]

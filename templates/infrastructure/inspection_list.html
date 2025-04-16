@@ -19,7 +19,9 @@
                     <th>État avant</th>
                     <th>État après</th>
                     <th>Commentaire</th>
-                    <th>Actions</th>
+                    <th>👁️</th>
+                    <th>✏️</th>
+                    <th>🗑️</th>
                 </tr>
             </thead>
             <tbody>
@@ -54,8 +56,11 @@
                     <!-- Actions -->
                     <td class="text-center">
                         <a href="{% url 'inspection_detail' inspection.pk %}" class="btn btn-sm btn-info me-1">👁️Détails</a>
+                    </td>
+                        <td class="text-center"> 
                         <a href="{% url 'inspection_update' inspection.pk %}" class="btn btn-sm btn-warning me-1">✏️Editer</a>
-                        <a href="{% url 'inspection_delete' inspection.pk %}" class="btn btn-sm btn-danger" onclick="return confirm('Confirmer la suppression ?');">🗑️Supprimer</a>
+                    </td> 
+                        <td class="text-center"> <a href="{% url 'inspection_delete' inspection.pk %}" class="btn btn-sm btn-danger" onclick="return confirm('Confirmer la suppression ?');">🗑️Supprimer</a>
                     </td>
                 </tr>
                 {% endfor %}

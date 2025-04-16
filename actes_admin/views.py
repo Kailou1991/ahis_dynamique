@@ -540,7 +540,8 @@ def suivi_et_traitement_demande(request, pk):
 
 
 
-# views.py
+
+@login_required
 def tableau_de_bord(request):
     today = now().date()
     first_day_of_month = today.replace(day=1)

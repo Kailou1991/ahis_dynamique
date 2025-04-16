@@ -49,13 +49,13 @@ from data_initialization.decorators import group_required
 def ajouter_chiffre_vaccination(request):
     #traiter_donnees_kobo(request)
 
-    #data_list, fetch_messages = fetch_data_from_kobo(request)  # Récupérer les données et les messages
+    data_list, fetch_messages = fetch_data_from_kobo(request)  # Récupérer les données et les messages
     messages=None
-    # messages= fetch_messages if fetch_messages else []
+    messages= fetch_messages if fetch_messages else []
 
-    #if data_list:
-    # insertion_messages = inserer_donnees_vaccination(data_list)  # Récupérer les messages de la fonction
-    # messages.extend(insertion_messages)
+    if data_list:
+        insertion_messages = inserer_donnees_vaccination(data_list)  # Récupérer les messages de la fonction
+        messages.extend(insertion_messages)
 
     if request.method == 'POST':
         form = ChiffreVaccinationForm(request.POST, user=request.user, session=request.session)
@@ -794,97 +794,95 @@ def fetch_data_from_kobo(request):
         messages.append(f"⚠️ Erreur inconnue : {e}")
         return None, messages
 
-
 def get_or_create_campagne(date_vaccination):
     year = date_vaccination.year
-    if date_vaccination.month >= 12:  
+    if date_vaccination.month >= 12:
         campagne_name = f"{year}-{year + 1}"
     else:
         campagne_name = f"{year - 1}-{year}"
-    
+
     campagne, created = Campagne.objects.get_or_create(Campagne=campagne_name)
     return campagne
 
 
 # Dictionnaire de correspondance des noms de maladies
 MALADIE_MAPPING = {
-    "fi_vre_de_la_vall_e_du_rift": "FIÈVRE DE LA VALLÉE DU RIFT",
     "ppr": "PPR",
     "ppcb": "PPCB",
-    "charbon_bact_ridien": "CHARBON BACTÉRIDEN",
-    "charbon_sympto": "CHARBON SYMPTOMATIQUE",
     "dncb": "DNCB",
-    "Dermatose nodulaire":"DNCB",
-    "Dermatose":"DNCB",
-    "Variole caprine":"Variole",
-    "Variole":"Variole",
-    'PeripneumonieContagieuseBovine':"PPCB",
-    'PeripneumonieContagieuseOvine':'PPCB',
-    'PeripneumonieContagieuseCaprine': 'PPCB',
-    'PestePetitsRuminantsCaprine':'PPR',
-    'PestePetitsRuminantsOvine':'PPR',
-    'PasteurelloseCaprine':'Pasteurellose',
-    'PasteurelloseOvine': 'Pasteurellose',
-    'PasteurelloseBovine': 'Pasteurellose',
-    'CharbonBactéridienOvine': 'Charbon Bactéridien',
-    'CharbonBactéridienCaprine' : 'Charbon Bactéridien',
-    'CharbonBactéridienBovine': 'Charbon Bactéridien',
-    
+    "newcastle": "NEWCASTLE",
+    "peste_equine": "PESTE EQUINE",
+    "botulisme": "BOTULISME",
+    "charbon_bacterien": "CHARBON BACTERIEN",
+    "charbon symtomatique": "CHARBON SYMPTOMATIQUE",
+    "clavelee": "CLAVELEE",
+    "entérotoxémie": "ENTEROTOXEMIE",
+    "fievre_apteuse": "FIEVRE APTEUSE",
+    "fvr": "FVR",
+    "pasteurellose bovine": "PASTEURELLOSE BOVINE",
+    "pasteurellose des petits ruminants": "PASTEURELLOSE DES PETITS RUMINANTS",
+    "rage": "RAGE",
+    "trypanosomose": "TRYPANOSOMOSE",
+    "pasteurellose_porcine": "PASTEURELLOSE PORCINE",
+    "gumboro": "GUMBORO"
 }
 
+
+import unicodedata
+from datetime import datetime
+from django.db import transaction
+from .models import ChiffreVaccination, Campagne, Region, Departement, Commune, Maladie, Espece
+from django.utils.dateparse import parse_date
+
 def normalize_text(text):
-    """ Supprime les accents et normalise les espaces/underscores """
     text = unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode("utf-8")
     return text.lower().strip().replace(" ", "_")
 
 def format_maladie(nom):
     if not nom:
         return "Inconnue"
-
-    # Vérifier si le nom est dans le dictionnaire
     if nom in MALADIE_MAPPING:
         return MALADIE_MAPPING[nom]
-
-    # Par défaut, retourner le nom en majuscules
     return nom.upper()
 
-
-# Fonction pour formater les noms des espèces (pluriel et première lettre en majuscule)
 def format_espece(nom):
     nom = nom.strip().lower()
     return nom.capitalize() + "s" if not nom.endswith("s") else nom.capitalize()
 
-
-
 region_mapping = {
-    "OUADDAÏ": "Ouaddai", "OUADDAI": "Ouaddai", "ouaddai": "Ouaddai", "ouaddaï": "Ouaddai",
-    "BATHA": "Batha", "batha": "Batha",
-    "MOYEN-CHARI": "Moyen-Chari", "moyen-chari": "Moyen-Chari",
-    "LOGONE-ORIENTAL": "Logone-Oriental", "logone-oriental": "Logone-Oriental", "LOGONE ORIENTAL": "Logone-Oriental",
-    "KANEM": "Kanem", "kanem": "Kanem",
-    "BORKOU": "Borkou", "borkou": "Borkou",
-    "CHARI-BAGUIRMI": "Chari-Baguirmi", "CHARI BAGUIRMI": "Chari-Baguirmi", "chari-baguirmi": "Chari-Baguirmi",
-    "LOGONE-OCCIDENTAL": "Logone-Occidental", "LOGONE OCCIDENTAL": "Logone-Occidental", "logone-occidental": "Logone-Occidental",
-    "TANDJILE": "Tandjile", "tandjile": "Tandjile",
-    "TIBESTI": "Tibesti", "tibesti": "Tibesti",
-    "LAC": "Lac", "lac": "Lac",
-    "SILA": "Sila", "sila": "Sila",
-    "MAYO-KEBBI-EST": "Mayo-Kebbi-Est", "MAYO KEBBI EST": "Mayo-Kebbi-Est", "mayo-kebbi-est": "Mayo-Kebbi-Est", "MAYO-KEBBI EST": "Mayo-Kebbi-Est",
-    "MAYO-KEBBI-OUEST": "Mayo-Kebbi-Ouest", "MAYO KEBBI OUEST": "Mayo-Kebbi-Ouest", "mayo-kebbi-ouest": "Mayo-Kebbi-Ouest",
-    "SALAMAT": "Salamat", "salamat": "Salamat",
-    "WADI-FIRA": "Wadi-Fira", "wadi-fira": "Wadi-Fira",
-    "ENNEDI-OUEST": "Ennedi-Ouest", "ENNEDI OUEST": "Ennedi-Ouest", "ennedi-ouest": "Ennedi-Ouest",
-    "ENNEDI-EST": "Ennedi-Est", "ENNEDI EST": "Ennedi-Est", "ennedi-est": "Ennedi-Est",
-    "GUERA": "Guera", "guera": "Guera",
-    "HADJER-LAMIS": "Hadjer-Lamis", "HADJER LAMIS": "Hadjer-Lamis", "hadjer-lamis": "Hadjer-Lamis",
-    "MANDOUL": "Mandoul", "mandoul": "Mandoul",
-    "N'DJAMENA": "N'Djamena", "n'djamena": "N'Djamena",
-    "BARH-EL-GAZAL": "Bahr-El-Gazal", "BARH EL GAZEL": "Bahr-El-Gazal", "barh-el-gazal": "Bahr-El-Gazal"
+    "DAKAR": "DAKAR", "DIOURBEL": "DIOURBEL", "FATICK": "FATICK", "KAFFRINE": "KAFFRINE", "KAOLACK": "KAOLACK",
+    "KEDOUGOU": "KEDOUGOU", "KOLDA": "KOLDA", "LOUGA": "LOUGA", "MATAM": "MATAM", "SEDHIOU": "SEDHIOU",
+    "SAINTLOUIS": "SAINT LOUIS", "SAINT-LOUIS": "SAINT LOUIS","TAMBACOUNDA": "TAMBACOUNDA", "THIES": "THIES", "ZIGUINCHOR": "ZIGUINCHOR",
+
 }
+
+MALADIE_TO_ESPECE = {
+    "PPR": "Caprins", 
+    "PPCB": "Bovins",
+    "DNCB": "Bovins",
+    "NEWCASTLE": "Volailles",
+    "GUMBORO": "Volailles",
+    "CLAVELEE": "Ovins",
+    "FVR": "Bovins",
+    "AUTRE": "Divers",
+    "PESTE EQUINE": "Équidés",
+    "BOTULISME": "Bovins",
+    "CHARBON BACTERIEN": "Bovins",
+    "CHARBON SYMPTOMATIQUE": "Bovins",
+    "ENTEROTOXEMIE": "Ovins",
+    "FIEVRE APTEUSE": "Bovins",
+    "PASTEURELLOSE BOVINE": "Bovins",
+    "PASTEURELLOSE DES PETITS RUMINANTS": "Caprins",
+    "RAGE": "Chiens",
+    "TRYPANOSOMOSE": "Bovins",
+    "PASTEURELLOSE PORCINE": "Porcins"
+}
+
 
 def inserer_donnees_vaccination(data_list):
     messages = []
 
+   
     if not data_list:
         messages.append("⛔ Serveur inaccessible, aucune donnée récupérée. L'insertion est annulée.")
         return messages
@@ -894,86 +892,98 @@ def inserer_donnees_vaccination(data_list):
     for data in data_list:
         try:
             idkobo = str(data.get("_id", ""))
-            submission_time = data.get("_submission_time", "")
 
+            submission_time = data.get("_submission_time", "")
             if submission_time:
                 date_obj = datetime.strptime(submission_time, "%Y-%m-%dT%H:%M:%S")
                 date_vaccination = parse_date(date_obj.strftime("%Y-%m-%d"))
             else:
                 date_vaccination = None
 
-            # Vérifier si l'idkobo existe déjà dans la base
             if ChiffreVaccination.objects.filter(idkobo=idkobo).exists():
-                continue  # Ignorer l’entrée si elle existe déjà
-            
-            campagne = get_or_create_campagne(date_vaccination)
+                continue
 
-            # Utilisation du mapping pour normaliser les noms des régions
-            nom_region = data.get("LieuVaccination_nature/Delegation", " ").upper()
+            campagne_nom = data.get("Campagne")
+            if campagne_nom:
+                campagne_nom = campagne_nom.replace("_", "-")
+                campagne, _ = Campagne.objects.get_or_create(Campagne=campagne_nom)
+            else:
+                campagne = get_or_create_campagne(date_vaccination)
+
+            nom_region = data.get("Grp4/region", "").strip().upper()
+            if not nom_region or nom_region=="":
+                continue
             nom_region = region_mapping.get(nom_region, nom_region)
-
             region, _ = Region.objects.get_or_create(Nom=nom_region)
 
-            # Récupérer le département en majuscules
-            nom_departement = data.get("LieuVaccination_nature/Secteur", "").upper()
+            nom_departement = data.get("Grp4/departement", "").strip().upper()
+            if not nom_departement:
+                continue
             departement, _ = Departement.objects.get_or_create(Nom=nom_departement, Region=region)
 
-            # Récupérer la commune en majuscules
-            nom_commune = data.get("LieuVaccination_nature/Secteur", "").upper()
-            commune, _ = Commune.objects.get_or_create(Nom=nom_commune, DepartementID=departement)
+            code_equipe = "auto_kobo"
 
-            code_equipe = data.get("LieuVaccination_nature/equipe", "")
+            for vaccination in data.get("Grp5", []):
+                try:
+                    nom_commune = vaccination.get("Grp5/commune", "Inconnue").strip().upper()
+                    commune, _ = Commune.objects.get_or_create(Nom=nom_commune, DepartementID=departement)
 
-            for vaccination in data.get("TroupeauVaccine", []):  
-                espece_nom = format_espece(vaccination.get("TroupeauVaccine/ESPECE", "Inconnue")).upper()
-                maladie_nom = format_maladie(vaccination.get("TroupeauVaccine/MALADIE", "Inconnue")).upper()
+                    if data.get("Type_de_campagne") == "masse":
+                        maladie_nom = MALADIE_MAPPING.get(vaccination.get("Grp5/maladie_masse", "Inconnue"))
+                        effectif_vaccine = int(vaccination.get("Grp5/vaccine_public", 0)) + int(vaccination.get("Grp5/vaccine_prive", 0))
+                        effectif_marque = int(vaccination.get("Grp5/marque_public", 0)) + int(vaccination.get("Grp5/marque_prive", 0))
+                        type_equipe = "publique" if int(vaccination.get("Grp5/vaccine_prive", 0)) == 0 else "privee"
+                    else:
+                        maladie_nom = format_maladie(vaccination.get("Grp5/maladie_ciblee", "Inconnue"))
+                        effectif_vaccine = int(vaccination.get("Grp5/nbr_animaux_vaccines", 0))
+                        effectif_marque = 0
+                        type_equipe = "publique"
 
-                maladie, _ = Maladie.objects.get_or_create(Maladie=maladie_nom)
-                espece, _ = Espece.objects.get_or_create(Espece=espece_nom)
+                    maladie, _ = Maladie.objects.get_or_create(Maladie=maladie_nom)
+                    espece_nom = MALADIE_TO_ESPECE.get(maladie_nom, "Inconnue")
+                    espece, _ = Espece.objects.get_or_create(Espece=espece_nom.upper())
 
-                if not maladie.Espece.filter(id=espece.id).exists():
-                    maladie.Espece.add(espece)
+                    if not maladie.Espece.filter(id=espece.id).exists():
+                        maladie.Espece.add(espece)
 
-                effectif_vaccine = int(vaccination.get("TroupeauVaccine/AnimauxVaccines", 0) or 0)
-                effectif_marque = int(vaccination.get("TroupeauVaccine/AnimauxMarques", 0) or 0)
-                nombre_eleveur = int(vaccination.get("TroupeauVaccine/NbreEleveur", 0) or 0)
+                    chiffre_vaccination = ChiffreVaccination(
+                        date_vaccination=date_vaccination,
+                        campagne=campagne,
+                        maladie=maladie,
+                        espece=espece,
+                        effectif_vacciné=effectif_vaccine,
+                        effectif_marqué=effectif_marque,
+                        nombre_eleveur=0,
+                        doses_perdus_PPR=0,
+                        doses_perdus_PPCB=0,
+                        code_equipe=code_equipe,
+                        type_equipe=type_equipe,
+                        region=region,
+                        departement=departement,
+                        commune=commune,
+                        idkobo=idkobo,
+                        chiffre_kbt=True
+                    )
 
-                doses_perdus_PPR = int(vaccination.get("TroupeauVaccine/PPR_Perdue", 0) or 0)
-                doses_perdus_PPCB = int(vaccination.get("TroupeauVaccine/PPCB_Perdue", 0) or 0)
+                    chiffres_vaccination.append(chiffre_vaccination)
 
-                chiffre_vaccination = ChiffreVaccination(
-                    date_vaccination=date_vaccination,
-                    campagne=campagne,
-                    maladie=maladie,
-                    espece=espece,
-                    effectif_vacciné=effectif_vaccine,
-                    effectif_marqué=effectif_marque,
-                    nombre_eleveur=nombre_eleveur,
-                    doses_perdus_PPR=doses_perdus_PPR,
-                    doses_perdus_PPCB=doses_perdus_PPCB,
-                    code_equipe=code_equipe,
-                    region=region,
-                    departement=departement,
-                    commune=commune,
-                    idkobo=idkobo,
-                    chiffre_kbt=True
-                )
-
-                chiffres_vaccination.append(chiffre_vaccination)
+                except Exception as ve:
+                    messages.append(f"⚠️ Erreur dans Grp5 (idkobo={idkobo}) : {ve}")
+                    continue
 
         except Exception as e:
-            messages.append(f"⚠️ Erreur lors du traitement de l'enregistrement {idkobo} : {e}")
+            messages.append(f"❌ Erreur générale (idkobo={idkobo}) : {e}")
             continue
 
     try:
         with transaction.atomic():
             ChiffreVaccination.objects.bulk_create(chiffres_vaccination, batch_size=1000)
         messages.append(f"✅ {len(chiffres_vaccination)} enregistrements insérés avec succès.")
-    
     except Exception as e:
-        messages.append(f"❌ Erreur lors de l'insertion en base de données : {e}")
+        messages.append(f"❌ Erreur à l'insertion en base : {e}")
 
     return messages
+
 
 
 #####################################"objectif de vaccination"########################

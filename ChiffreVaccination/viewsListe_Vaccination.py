@@ -12,30 +12,28 @@ from django.core.paginator import Paginator
 
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Superviseur de Campagne','Directeur de la Santé Animale')
+
 def list_chiffre_vaccination(request):
+    user = request.user
+    user_groups = set(user.groups.values_list('name', flat=True))
 
-    # Vérification de l'existence de campagnes avant de récupérer l'ID max
-    last_campagne = Campagne.objects.last()
-    campagne_id_max = str(last_campagne.Campagne) if last_campagne else None
-
-    #campagne_id_max = str(Campagne.objects.last().Campagne)  # ✅ Récupération directe de l'ID max
-
-    selected_maladie = request.POST.get('maladie')  # ✅ Utilisation de GET pour la pagination
+    selected_maladie = request.POST.get('maladie')
     selected_campagne = request.POST.get('campagne')
 
-    # ✅ Préchargement intelligent des relations pour éviter les requêtes en cascade
+    # ✅ ID de la dernière campagne (plus rapide que .last())
+    campagne_id_max = Campagne.objects.order_by('-id').values_list('Campagne', flat=True).first()
+
+    # ✅ Base queryset optimisé
     chiffres_vaccination = ChiffreVaccination.objects.select_related(
         "maladie", "espece", "campagne", "region", "departement", "commune"
     ).only(
-        "maladie_id", "espece_id", "effectif_vacciné", "effectif_marqué", "region_id",
-        "departement_id", "commune_id", "campagne_id"
+        "maladie_id", "espece_id", "effectif_vacciné", "effectif_marqué",
+        "region_id", "departement_id", "commune_id", "campagne_id"
     )
 
-    # ✅ Filtrage par groupe d'utilisateur
-    user_groups = request.user.groups.values_list('name', flat=True)
-    
+    # ✅ Filtres de visibilité par groupe
     if "Administrateur Système" in user_groups or "Superviseur de Campagne" in user_groups or "Directeur de la Santé Animale" in user_groups:
-        pass  # Accès total
+        pass  # accès total
     elif "Administrateur Régional" in user_groups:
         region_id = request.session.get('region_id')
         if not region_id:
@@ -49,37 +47,36 @@ def list_chiffre_vaccination(request):
     else:
         return HttpResponseForbidden("Vous n'avez pas la permission d'accéder à cette page.")
 
-    # ✅ Application des filtres
+    # ✅ Filtres par maladie et campagne
     if selected_maladie:
         chiffres_vaccination = chiffres_vaccination.filter(maladie_id=selected_maladie)
     if selected_campagne:
         chiffres_vaccination = chiffres_vaccination.filter(campagne_id=selected_campagne)
 
-    # ✅ Calcul des totaux en une seule requête
+    # ✅ Totaux
     totals = chiffres_vaccination.aggregate(
         total_vaccine=Sum("effectif_vacciné", default=0),
         total_marked=Sum("effectif_marqué", default=0)
     )
 
-    # ✅ Optimisation de la récupération des maladies avec espèces
-    subquery = Maladie.objects.filter(id=OuterRef('id')).annotate(
-        especes=ArrayAgg('Espece__Espece', distinct=True)
-    ).values('especes')
-
-   # maladies = Maladie.objects.annotate(especes=Subquery(subquery[:1])).values('id', 'Maladie', 'Type', 'especes')
-    maladies = Maladie.objects.filter(id__in=ChiffreVaccination.objects.values('maladie')).distinct()
-    
-    # ✅ Pagination pour éviter de surcharger la mémoire
-    paginator = Paginator(chiffres_vaccination, 50)  # Charge 50 enregistrements par page
+    # ✅ Pagination
+    paginator = Paginator(chiffres_vaccination, 50)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
+
+    # ✅ Récupération minimale des maladies et campagnes
+    maladies = Maladie.objects.filter(
+        id__in=ChiffreVaccination.objects.values_list('maladie_id', flat=True).distinct()
+    ).only('id', 'Maladie')
+
+    campagnes = Campagne.objects.values("id", "Campagne", "type_campagne")
 
     context = {
         'chiffres_vaccination': page_obj,
         'total_vaccine': totals['total_vaccine'],
         'total_marked': totals['total_marked'],
         'maladies': maladies,
-        'campagnes': Campagne.objects.values("id", "Campagne","type_campagne"),  # ✅ Récupération minimale
+        'campagnes': campagnes,
         'selected_maladie': selected_maladie,
         'selected_campagne': selected_campagne,
         'campagne_id_max': campagne_id_max,

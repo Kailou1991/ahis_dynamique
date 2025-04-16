@@ -1,7 +1,13 @@
 {% extends '../base.html' %}
 {% load static %}
 {% block content %}
-
+{% if messages %}
+    <ul style="margin-left: 17%; font-size: large;">
+    {% for message in messages %}
+        <li>{{ message }}</li>
+    {% endfor %}
+    </ul>
+{% endif %}
 <div class="container mt-4" style="margin-left: 17%; max-width: 85%;">
     <h2 class="text-center mb-4 text-uppercase text-dark border-bottom pb-2">
         {% if form.instance.pk %}Modification{% else %}Déclaration{% endif %} d'un Foyer

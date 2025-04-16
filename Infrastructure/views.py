@@ -16,9 +16,14 @@ from Departement.models import Departement
 from Commune.models import Commune
 from django.utils.timezone import now
 from django.db.models.functions import TruncMonth
+from django.contrib.auth.decorators import login_required
+from django.db.models.functions import ExtractYear
+
+
 
 
 # 🔹 Créer une infrastructure
+@login_required
 def infrastructure_create(request):
 
     from datetime import date
@@ -40,12 +45,15 @@ def infrastructure_create(request):
         return redirect('infrastructure_list')
     return render(request, 'infrastructure/form.html', {'form': form})
 
+
 # 🔹 Lister toutes les infrastructures
+@login_required
 def infrastructure_list(request):
     infrastructures = Infrastructure.objects.all()
     return render(request, 'infrastructure/list.html', {'infrastructures': infrastructures})
 
 # 🔹 Mettre à jour une infrastructure
+@login_required
 def infrastructure_update(request, pk):
     infrastructure = get_object_or_404(Infrastructure, pk=pk)
     form = InfrastructureForm(request.POST or None, request.FILES or None, instance=infrastructure)
@@ -55,6 +63,7 @@ def infrastructure_update(request, pk):
     return render(request, 'infrastructure/form.html', {'form': form, 'update': True})
 
 # 🔹 Supprimer une infrastructure
+@login_required
 def infrastructure_delete(request, pk):
     infrastructure = get_object_or_404(Infrastructure, pk=pk)
     if request.method == 'POST':
@@ -63,6 +72,7 @@ def infrastructure_delete(request, pk):
     return render(request, 'infrastructure/confirm_delete.html', {'object': infrastructure, 'type': 'Infrastructure'})
 
 # 🔹 Détail d’une infrastructure
+@login_required
 def infrastructure_detail(request, pk):
     infrastructure = get_object_or_404(Infrastructure, pk=pk)
     inspections = infrastructure.inspections.all().order_by('-date_inspection')
@@ -72,6 +82,7 @@ def infrastructure_detail(request, pk):
     })
 
 # 🔹 Créer une inspection pour une infrastructure
+@login_required
 def inspection_create(request):
     form = InspectionForm(request.POST or None)
 
@@ -96,12 +107,16 @@ def inspection_create(request):
 
         return redirect('inspection_list')  # ou autre vue
     return render(request, 'infrastructure/inspection_form.html', {'form': form})
+
+
 # 🔹 Lister toutes les inspections
+@login_required
 def inspection_list(request):
     inspections = Inspection.objects.select_related('infrastructure', 'etat_inspection')
     return render(request, 'infrastructure/inspection_list.html', {'inspections': inspections})
 
 # 🔹 Mettre à jour une inspection
+@login_required
 def inspection_update(request, pk):
     inspection = get_object_or_404(Inspection, pk=pk)
     form = InspectionForm(request.POST or None, instance=inspection)
@@ -111,6 +126,7 @@ def inspection_update(request, pk):
     return render(request, 'infrastructure/inspection_form.html', {'form': form, 'update': True})
 
 # 🔹 Supprimer une inspection
+@login_required
 def inspection_delete(request, pk):
     inspection = get_object_or_404(Inspection, pk=pk)
     infrastructure_id = inspection.infrastructure.pk  # utilisé pour la redirection après suppression
@@ -125,28 +141,16 @@ def inspection_delete(request, pk):
 
 
 # 🔹 Détail d’une inspection
+@login_required
 def inspection_detail(request, pk):
     inspection = get_object_or_404(Inspection, pk=pk)
     return render(request, 'infrastructure/inspection_detail.html', {
         'inspection': inspection
     })
 
-# 🔹 Carte interactive des infrastructures
-def infrastructure_map_view(request):
-    m = folium.Map(location=[15.0, 18.5], zoom_start=6)
-    cluster = MarkerCluster().add_to(m)
-
-    for infra in Infrastructure.objects.exclude(latitude=None, longitude=None):
-        etat = infra.inspections.last().etat_inspection.libelle if infra.inspections.exists() else infra.etat_initial
-        folium.Marker(
-            location=[float(infra.latitude), float(infra.longitude)],
-            popup=f"<b>{infra.nom}</b><br>État: {etat}",
-            tooltip=infra.type_infrastructure.nom
-        ).add_to(cluster)
-
-    return render(request, 'infrastructure/map.html', {'map_html': m._repr_html_()})
 
 # 🔹 Tableau de bord analytique
+@login_required
 def dashboard_infrastructure_view(request):
     total_par_etat = Infrastructure.objects.values('etat_initial').annotate(total=Count('id'))
     total_inspections = Inspection.objects.count()
@@ -181,7 +185,8 @@ def get_etat_precedent(request):
     return JsonResponse({'etat': '', 'etat_id': ''})
 
 
-# dashboard/views.py
+# dashboard/views.pys
+@login_required
 def dashboard_infrastructure_view(request):
     
     from django.db.models.functions import TruncMonth, ExtractYear
@@ -289,41 +294,132 @@ def dashboard_infrastructure_view(request):
 
     return render(request, 'infrastructure/dashboard.html', context)
 
-def infrastructure_geojson(request):
-    features = []
-    etat_filter = request.GET.get('etat')
 
-    infrastructures = Infrastructure.objects.exclude(latitude=None).exclude(longitude=None)
+# 🔹 Carte interactive des infrastructures
+@login_required
+def carte_infrastructure_folium(request):
+    etat_filter = request.GET.get('etat')
+    annee_filter = request.GET.get('annee')
+
+    infrastructures = Infrastructure.objects.filter(latitude__isnull=False, longitude__isnull=False)
+
+    if annee_filter:
+        inspected_ids = Inspection.objects.filter(
+            date_inspection__year=annee_filter
+        ).values_list('infrastructure_id', flat=True)
+        infrastructures = infrastructures.filter(id__in=inspected_ids)
+
     if etat_filter:
-        infrastructures = infrastructures.filter(etat_initial__libelle__icontains=etat_filter)
+        hist_ids = HistoriqueEtatInfrastructure.objects.filter(
+            etat_inspection__libelle=etat_filter
+        ).values_list('infrastructure_id', flat=True)
+        infrastructures = infrastructures.filter(id__in=hist_ids)
+
+    # Calcul du centre géographique
+    latitudes = [infra.latitude for infra in infrastructures]
+    longitudes = [infra.longitude for infra in infrastructures]
+    if latitudes and longitudes:
+        center_lat = sum(latitudes) / len(latitudes)
+        center_lon = sum(longitudes) / len(longitudes)
+    else:
+        # Coordonnées par défaut si aucune infrastructure n'est disponible
+        center_lat = 17.570692  # Exemple : centre du Mali
+        center_lon = -3.996166
+
+    # Création de la carte centrée dynamiquement
+    folium_map = folium.Map(location=[center_lat, center_lon], zoom_start=6, control_scale=True)
+    marker_cluster = MarkerCluster().add_to(folium_map)
+
+    # Ajout des marqueurs
+    type_infras = TypeInfrastructure.objects.filter(infrastructure__in=infrastructures).distinct()
+    color_palette = ['red', 'green', 'blue', 'orange', 'purple', 'darkred', 'cadetblue', 'darkblue', 'gray', 'black']
+    color_map = {t.id: color_palette[i % len(color_palette)] for i, t in enumerate(type_infras)}
 
     for infra in infrastructures:
-        features.append({
-            "type": "Feature",
-            "geometry": {
-                "type": "Point",
-                "coordinates": [float(infra.longitude), float(infra.latitude)]
-            },
-            "properties": {
-                "nom": infra.nom,
-                "etat": infra.etat_initial.libelle if infra.etat_initial else "Inconnu",
-                "type": infra.type_infrastructure.nom,
-                "popup": f"<strong>{infra.nom}</strong><br>"
-                         f"Type : {infra.type_infrastructure.nom}<br>"
-                         f"Commune : {infra.commune.Commune}<br>"
-                         f"État : {infra.etat_initial.libelle if infra.etat_initial else 'Inconnu'}"
-            }
-        })
+        popup = f"<strong>{infra.nom}</strong><br>{infra.type_infrastructure.nom}<br>{infra.commune.Nom if infra.commune else ''}"
+        folium.Marker(
+            location=[infra.latitude, infra.longitude],
+            popup=popup,
+            icon=folium.Icon(color=color_map.get(infra.type_infrastructure.id, 'gray'), icon="info-sign")
+        ).add_to(marker_cluster)
 
-    return JsonResponse({"type": "FeatureCollection", "features": features}, safe=False)
-def infrastructure_map_view(request):
-    etats = EtatInfrastructure.objects.all()
-    etats_couleurs = {
-        etat.libelle.lower(): f"#{str(i+1).zfill(6)[-6:]}"
-        for i, etat in enumerate(etats)
+    # Création de la légende HTML
+    legend_html = '''
+     <div style="
+     position: absolute; 
+     top: 100px; left: 20px; width: 200px; 
+     background-color: white; 
+     border:2px solid grey; 
+     z-index:9999; 
+     font-size:14px;
+     padding: 10px;
+     ">
+     <b>Légende</b><br>
+    '''
+    for t in type_infras:
+        color = color_map.get(t.id, 'gray')
+        legend_html += f'<i class="fa fa-map-marker fa-2x" style="color:{color}"></i> {t.nom}<br>'
+    legend_html += '</div>'
+
+    folium_map.get_root().html.add_child(folium.Element(legend_html))
+
+    map_html = folium_map._repr_html_()
+
+    annees = [d.year for d in Inspection.objects.dates('date_inspection', 'year')]
+
+    context = {
+        'map_html': map_html,
+        'etats': EtatInfrastructure.objects.all(),
+        'types_utilisés': type_infras,
+        'color_map': color_map,
+        'annees': annees,
+        'selected_etat': etat_filter,
+        'selected_annee': int(annee_filter) if annee_filter else None
     }
+    return render(request, 'infrastructure/webmap.html', context)
 
-    return render(request, 'infrastructure/webmap.html', {
-        'etats': etats,
-        'etats_couleurs': etats_couleurs  # prêt pour json_script
-    })
+
+
+# 🔹 Exportations des données
+@login_required
+def export_infrastructures_csv(request):
+    import csv
+    from django.http import HttpResponse
+    etat_filter = request.GET.get('etat')
+    annee_filter = request.GET.get('annee')
+
+    infrastructures = Infrastructure.objects.filter(latitude__isnull=False, longitude__isnull=False)
+
+    if annee_filter:
+        try:
+            annee = int(annee_filter)
+            inspected_ids = Inspection.objects.filter(
+                date_inspection__year=annee
+            ).values_list('infrastructure_id', flat=True)
+            infrastructures = infrastructures.filter(id__in=inspected_ids)
+        except (ValueError, TypeError):
+            pass  # Ignore le filtre si l'année n'est pas valide
+
+    if etat_filter:
+        hist_ids = HistoriqueEtatInfrastructure.objects.filter(
+            etat_inspection__libelle=etat_filter
+        ).values_list('infrastructure_id', flat=True)
+        infrastructures = infrastructures.filter(id__in=hist_ids)
+
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="infrastructures.csv"'
+
+    writer = csv.writer(response)
+    writer.writerow(['Nom', 'Type', 'État initial', 'Latitude', 'Longitude', 'Commune'])
+
+    for infra in infrastructures:
+        writer.writerow([
+            infra.nom,
+            infra.type_infrastructure.nom,
+            infra.etat_initial.libelle if infra.etat_initial else '',
+            infra.latitude,
+            infra.longitude,
+            infra.commune.Nom if infra.commune else ''
+        ])
+
+    return response

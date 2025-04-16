@@ -17,14 +17,10 @@ urlpatterns = [
     path('inspection/<int:pk>/delete/', views.inspection_delete, name='inspection_delete'),
 
     # Cartographie et dashboard
-    path('infrastructure/carte/', views.infrastructure_map_view, name='infrastructure_map'),
+    #path('infrastructure/carte/', views.infrastructure_map_view, name='infrastructure_map'),
     path('infrastructure/dashboard/', views.dashboard_infrastructure_view, name='infrastructure_dashboard'),
     path('api/get_etat_precedent/', views.get_etat_precedent, name='get_etat_precedent'),
-    path('api/infrastructures/geojson/', views.infrastructure_geojson, name='infrastructure_geojson'),
-    path('infrastructures/carte/', views.infrastructure_map_view, name='infrastructure_map'),
-]
-    # (optionnels - si tu les utilises)
-    #path('infrastructure/create/get_departements/', views.get_departements, name='get_departements'),
-    #path('infrastructure/create/get_communes/', views.get_communes, name='get_communes'),
-    #path('exporter_donnees_excel_infra/', views.exporter_donnees_excel_infra, name='exporter_donnees_excel_infra'),
-
+    path('carte-infrastructures/', views.carte_infrastructure_folium, name='carte_infrastructure'),
+    path('export-infrastructures/', views.export_infrastructures_csv, name='export_infrastructures_csv'),
+    ]
+   

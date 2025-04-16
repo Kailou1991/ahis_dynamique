@@ -18,7 +18,7 @@ class EtatInfrastructure(models.Model):
     libelle = models.CharField(max_length=50)
     def __str__(self):
         return self.libelle
-    
+        
 TYPE_PROPRIETAIRE_CHOICES = [
     ('PUBLIQUE', 'Publique'),
     ('PRIVEE', 'Privée')

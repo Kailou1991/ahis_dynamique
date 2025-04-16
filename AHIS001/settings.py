@@ -87,6 +87,12 @@ INSTALLED_APPS = [
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 CRISPY_TEMPLATE_PACK = "bootstrap5"
 
+
+#koko
+# Exemple pour KoboToolbox serveur officiel
+KOBOTOOLBOX_API_URL = "https://kf.kobotoolbox.org/api/v2/assets/"
+KOBOTOOLBOX_TOKEN = "Token 4799ec173c93fa88e237f6bd71db7418e5f2b8d2"
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

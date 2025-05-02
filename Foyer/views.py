@@ -111,13 +111,14 @@ def foyer_list(request):
 def foyer_create(request):
    
     messages = None
-    data_list, fetch_messages = fetch_data_from_kobo()  # Récupérer les données et les messages
-    messages=None
-    messages= fetch_messages if fetch_messages else []
+    #data_list, fetch_messages = fetch_data_from_kobo()  # Récupérer les données et les messages
+    
+    #messages= fetch_messages if fetch_messages else []
 
-    if data_list:
-        insertion_messages = inserer_donnees_foyer(data_list)  # Récupérer les messages de la fonction
-        messages.extend(insertion_messages)
+    #if data_list:
+       #insertion_messages = inserer_donnees_foyer(data_list)  # Récupérer les messages de la fonction
+      # messages.extend(insertion_messages)
+       #messages=None
     if request.method == 'POST':
         form = FoyerForm(request.POST, request.FILES)
 
@@ -1546,8 +1547,8 @@ def generer_carte_foyers(foyers_queryset):
         if foyer.maladie:
             foyers_par_maladie[foyer.maladie.Maladie].append(foyer)
 
-    # ✅ Centrage fixe sur le Tchad
-    m = Map(location=[15.0, 18.5], zoom_start=6.2, control_scale=True)
+    # ✅ Centrage fixe sur le senegal
+    m = Map(location=[14.4974, -14.4524], zoom_start=6.2, control_scale=True)
 
     # ✅ Fond de carte moderne AVEC noms de villes
     TileLayer(
@@ -1803,7 +1804,15 @@ MALADIE_MAPPING = {
     "Influenzaaviairepathogene": "INFLUENZA AVIAIRE PATHOGENE",
     "Tuberculosebovine": "TUBERCULOSE BOVINE",
     "autre": "AUTRE",
-    "Autre": "AUTRE"
+    "Autre": "AUTRE",
+    "TUBERCULOSEBOVINE": "TUBERCULOSE BOVINE",
+    "INFLUENZAAVIAIREPATHOGENE": "INFLUENZA AVIAIRE PATHOGENE",
+    "PESTEPORCINEAFRICAINE": "PESTE PORCINE AFRICAINE",
+    "PASTEURELLOSEDESPETITSRUMINANTS": "PASTEURELLOSE DES PETITS RUMINANTS",
+    "PASTEURELLOSEOVINE": "PASTEURELLOSE OVINE",
+    "DERMATOSENODULAIRECONTAGIEUSEBOVINE": "DNCB",
+    "PESTEDESPETITSRUMINANTS": "PPR",
+    "PASTEURELLOSE BOVINE": "PASTEURELLOSE BOVINE"
 }
 
 
@@ -1833,7 +1842,7 @@ MALADIE_TO_ESPECE = {
 def format_maladie(nom):
     if not nom:
         return "INCONNUE"
-    nom = nom.lower().replace(" ", "").replace("_", "").strip()
+    #nom = nom.lower().replace(" ", "").replace("_", "").strip()
     return MALADIE_MAPPING.get(nom, nom.upper())
 
 def format_espece(anisensible):
@@ -1845,10 +1854,14 @@ def format_espece(anisensible):
             return prefix
     return anisensible.capitalize()
 
+
 def inserer_donnees_foyer(data_list):
     messages = []
     regions_cache, departements_cache, communes_cache = {}, {}, {}
     especes_cache, maladies_cache = {}, {}
+
+    def clean_choice_value(value):
+        return str(value).strip().upper()[:3] if value else "NON"
 
     for data in data_list:
         try:
@@ -1864,10 +1877,9 @@ def inserer_donnees_foyer(data_list):
                 region_nom = region_mapping.get(data.get("Grp3/region", "").upper(), data.get("Grp3/region", "").upper())
                 departement_nom = data.get("Grp3/departement", "").upper()
                 commune_nom = data.get("Grp3/commune", "").upper()
-                if not region_nom or region_nom=="":
-                  continue
+
                 region = regions_cache.get(region_nom) or Region.objects.filter(Nom=region_nom).first()
-                if not region :
+                if not region:
                     region = Region.objects.create(Nom=region_nom)
                 regions_cache[region_nom] = region
 
@@ -1882,7 +1894,6 @@ def inserer_donnees_foyer(data_list):
                 communes_cache[commune_nom] = commune
 
                 maladie_nom = MALADIE_MAPPING.get(data.get("Grp5/qMad1") or data.get("Grp5/autre_maladie_suspectee", ""))
-               
                 maladie = maladies_cache.get(maladie_nom) or Maladie.objects.filter(Maladie__iexact=maladie_nom).first()
                 if not maladie:
                     maladie = Maladie.objects.create(Maladie=maladie_nom)
@@ -1901,7 +1912,7 @@ def inserer_donnees_foyer(data_list):
 
                 for animal in data.get("Grp6", []):
                     anisensible = animal.get("Grp6/liste_anisensibles")
-                    espece_nom = format_espece(anisensible).upper()
+                    espece_nom = format_espece(anisensible)
 
                     if espece_nom not in especes_cache:
                         espece_obj = Espece.objects.filter(Espece__iexact=espece_nom).first()
@@ -1923,23 +1934,7 @@ def inserer_donnees_foyer(data_list):
                     if not espece:
                         espece = Espece.objects.create(Espece=espece_nom)
 
-                prelevement_envoye = data.get("prelevement_envoye", "NON").upper()
-                resultat_laboratoire = data.get("resultat_laboratoire", "NON").upper()
-                mesures_controle = data.get("Grp7/mesures_de_controle", "")
-                service_labo = data.get("Grp7/type_service_labo")
-                labo_nom = data.get("Grp7/nom_laboratoire")
-                type_test_nom = data.get("Grp7/type_test")
-                date_envoi_prelevement = data.get("Grp7/date_envoi_prelevement")
-                date_reception_prelevement = data.get("Grp7/date_reception_prelevement")
-                date_resultat = data.get("Grp7/date_resultat")
-                absence_reactifs = data.get("Grp7/absence_reactifs") == "oui"
-                resultats_nonconformes = data.get("Grp7/resultats_nonconformes") == "oui"
-                recommandations_suivi = data.get("Grp7/recommandations")
-
-                laboratoire = Laboratoire.objects.filter(Laboratoire__iexact=labo_nom).first() if labo_nom else None
-                type_test = TypeTestLabo.objects.filter(Test__iexact=type_test_nom).first() if type_test_nom else None
-
-                Foyer.objects.create(
+                foyer = Foyer.objects.create(
                     idkobo=idkobo,
                     date_rapportage=date_rapportage,
                     espece=espece,
@@ -1956,19 +1951,20 @@ def inserer_donnees_foyer(data_list):
                     nbre_sujets_morts=nbre_sujets_morts,
                     nbre_sujets_vaccines=nbre_sujets_vaccines,
                     chiffre_kbt=True,
-                    prelevement_envoye=prelevement_envoye,
-                    resultat_laboratoire=resultat_laboratoire,
-                    mesure_controle=mesures_controle,
-                    service_labo=service_labo,
-                    laboratoire=laboratoire,
-                    type_test_labo=type_test,
-                    date_envoi_prelevement=date_envoi_prelevement,
-                    date_reception_prelevement=date_reception_prelevement,
-                    date_resultat=date_resultat,
-                    absence_reactifs=absence_reactifs,
-                    resultats_nonconformes=resultats_nonconformes,
-                    recommandations_suivi=recommandations_suivi,
+                    prelevement_envoye=clean_choice_value(data.get("prelevement_envoye")),
+                    resultat_laboratoire=clean_choice_value(data.get("resultat_laboratoire")),
+                    mesure_controle=data.get("Grp7/mesures_de_controle", ""),
+                    service_labo=data.get("Grp7/type_service_labo"),
+                    laboratoire=Laboratoire.objects.filter(Laboratoire__iexact=data.get("Grp7/nom_laboratoire")).first() if data.get("Grp7/nom_laboratoire") else None,
+                    type_test_labo=TypeTestLabo.objects.filter(Test__iexact=data.get("Grp7/type_test")).first() if data.get("Grp7/type_test") else None,
+                    date_envoi_prelevement=data.get("Grp7/date_envoi_prelevement"),
+                    date_reception_prelevement=data.get("Grp7/date_reception_prelevement"),
+                    date_resultat=data.get("Grp7/date_resultat"),
+                    absence_reactifs=clean_choice_value(data.get("Grp7/absence_reactifs")),
+                    resultats_nonconformes=clean_choice_value(data.get("Grp7/resultats_nonconformes")),
+                    recommandations_suivi=data.get("Grp7/recommandations"),
                 )
+
                 messages.append(f"✅ Foyer inséré (ID Kobo {idkobo})")
 
         except (DatabaseError, IntegrityError, ValueError) as err:
@@ -1976,6 +1972,7 @@ def inserer_donnees_foyer(data_list):
             continue
 
     return messages
+
 
 # Vous pouvez appeler la fonction process_kobo_data() pour récupérer et insérer les données
 

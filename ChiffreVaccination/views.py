@@ -49,13 +49,13 @@ from data_initialization.decorators import group_required
 def ajouter_chiffre_vaccination(request):
     #traiter_donnees_kobo(request)
 
-    data_list, fetch_messages = fetch_data_from_kobo(request)  # Récupérer les données et les messages
+    #data_list, fetch_messages = fetch_data_from_kobo(request)  # Récupérer les données et les messages
     messages=None
-    messages= fetch_messages if fetch_messages else []
+    #messages= fetch_messages if fetch_messages else []
 
-    if data_list:
-        insertion_messages = inserer_donnees_vaccination(data_list)  # Récupérer les messages de la fonction
-        messages.extend(insertion_messages)
+    #if data_list:
+     #   insertion_messages = inserer_donnees_vaccination(data_list)  # Récupérer les messages de la fonction
+      #  messages.extend(insertion_messages)
 
     if request.method == 'POST':
         form = ChiffreVaccinationForm(request.POST, user=request.user, session=request.session)

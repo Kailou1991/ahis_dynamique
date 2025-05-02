@@ -155,15 +155,85 @@
                                 <li><a href="#"><i class="fa fa-angle-double-right"></i>Cartographie des résultats</a></li>
                             </ul>
                         </li>
+
+                        <li class="treeview">
+                            <a href="#">
+                                <i class="fa fa-align-center"></i> <span>Infrastructures</span>
+                                <i class="fa fa-angle-left pull-right"></i>
+                            </a>
+                            <ul class="treeview-menu">
+                                <li>
+                                    <a href="{% url 'infrastructure_list' %}">
+                                        <i class="fa fa-angle-double-right"></i> Liste des infrastructures
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{% url 'inspection_list' %}">
+                                        <i class="fa fa-angle-double-right"></i> Suivi des inspections
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{% url 'carte_infrastructure' %}">
+                                        <i class="fa fa-angle-double-right"></i> Carte interactive
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{% url 'infrastructure_dashboard' %}">
+                                        <i class="fa fa-angle-double-right"></i> Tableau de bord
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
                         {% endif %}
                         {% endwith %}
                        
                         {% with user.groups.all|first as first_group %}
                         {% if first_group.name == 'Administrateur Système' or first_group.name == 'Gestionnaire des Médicaments' %}
+                    
+                          <li class="treeview">
+                            <a href="#">
+                                <i class="fa fa-ambulance"></i> <span>Santé publique</span>
+                                <i class="fa fa-angle-left pull-right"></i>
+                            </a>
+                            <ul class="treeview-menu">
+                            <li>  <a  href="{% url 'dashboard_sante_publique' %}">📊 Tableau de bord</a></li>
+                            
+                            <li><a  href="{% url 'liste_abattage' %}">📄 Registre Abattage</a></li>
+                            <li> <a  href="{% url 'liste_ante_mortem' %}">👁️ Inspection ante-mortem</a></li>
+                            <li> <a  href="{% url 'liste_saisies_totales' %}">❌ Saisies Totales</a></li>
+                            
+                            <li> <a href="{% url 'liste_saisies_organes' %}">🫀 Saisies Organes</a></li>
+                             <li><a  href="{% url 'liste_inspections_viande' %}">📑 Inspection Viande</a></li>
+                           
+                             <li><a  href="{% url 'export_sante_excel' %}">📥 Télécharger les données</a></li>
+                           
+                             
+                              
+                            </ul>
+                        </li>
+                        {% endif %}
+                        {% endwith %}
+
+                        {% with user.groups.all|first as first_group %}
+                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Agent de suivi de demande' or first_group.name == 'Directeur de la Santé Animale' %}
      
+                                 
                         <li class="treeview">
                             <a href="#">
-                                <i class="fa fa-ambulance"></i> <span>Suivi Médicaments</span>
+                                <i class="fa fa-folder"></i> <span>Actes administratifs</span>
+                                <i class="fa fa-angle-left pull-right"></i>
+                            </a>
+                            
+                            <ul class="treeview-menu">
+                             <li><a href="{% url 'liste_demandes' %}"><i class="fa fa-angle-double-right"></i> Suivi des demandes</a></li>
+                             
+                             <li><a href="{% url 'tableau_de_bord_actes' %}"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
+                               </ul>
+                        </li>
+                        
+                        <li class="treeview">
+                            <a href="#">
+                                <i class="fa fa-laptop"></i> <span>Suivi Médicaments</span>
                                 <i class="fa fa-angle-left pull-right"></i>
                             </a>
                             <ul class="treeview-menu">
@@ -193,34 +263,7 @@
                             </ul>
                         </li>
                         
-                        <li class="treeview">
-                            <a href="#">
-                                <i class="fa fa-align-center"></i> <span>Infrastructures</span>
-                                <i class="fa fa-angle-left pull-right"></i>
-                            </a>
-                            <ul class="treeview-menu">
-                                <li>
-                                    <a href="{% url 'infrastructure_list' %}">
-                                        <i class="fa fa-angle-double-right"></i> Liste des infrastructures
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'inspection_list' %}">
-                                        <i class="fa fa-angle-double-right"></i> Suivi des inspections
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'carte_infrastructure' %}">
-                                        <i class="fa fa-angle-double-right"></i> Carte interactive
-                                    </a>
-                                </li>
-                                <li>
-                                    <a href="{% url 'infrastructure_dashboard' %}">
-                                        <i class="fa fa-angle-double-right"></i> Tableau de bord
-                                    </a>
-                                </li>
-                            </ul>
-                        </li>
+                        
                         
                     
                         {% endif %}
@@ -232,7 +275,7 @@
 
                         <li class="treeview">
                            <a href="#">
-                               <i class="fa fa-ambulance"></i> <span>Gestions RH</span>
+                               <i class="fa fa-edit"></i> <span>Gestions RH</span>
                                <i class="fa fa-angle-left pull-right"></i>
                            </a>
                            <ul class="treeview-menu">
@@ -255,24 +298,7 @@
                        {% endwith %}
                       
 
-                        {% with user.groups.all|first as first_group %}
-                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Agent de suivi de demande' or first_group.name == 'Directeur de la Santé Animale' %}
-     
-                                 
-                        <li class="treeview">
-                            <a href="#">
-                                <i class="fa fa-ambulance"></i> <span>Actes administratifs</span>
-                                <i class="fa fa-angle-left pull-right"></i>
-                            </a>
-                            
-                            <ul class="treeview-menu">
-                             <li><a href="{% url 'liste_demandes' %}"><i class="fa fa-angle-double-right"></i> Suivi des demandes</a></li>
-                             
-                             <li><a href="{% url 'tableau_de_bord_actes' %}"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
-                               </ul>
-                        </li>
-                        {% endif %}
-                        {% endwith %}
+                       
                         <li class="treeview">
                             <a href="#">
                                 <i class="fa fa-folder"></i> <span>Gestion des documents</span>
@@ -283,35 +309,6 @@
                                   </ul>
                                 
                         </li>  
-
-
-                                {% with user.groups.all|first as first_group %}
-                                 {% if first_group.name == 'Administrateur Système' %}
-                                 
-                                 <li class="treeview">
-                                    <a href="#">
-                                        <i class="fa fa-user"></i> <span>Gestion des utilisateurs</span>
-                                        <i class="fa fa-angle-left pull-right"></i>
-                                    </a>
-                                    <ul class="treeview-menu">
-                                        <li><a href="#"><i class="fa fa-angle-double-right"></i>Liste des utilisateurs</a></li>
-                                        <li><a href="#"><i class="fa fa-angle-double-right"></i>Ajouter un utilisateur</a></li>
-                                        <li><a href="#"><i class="fa fa-angle-double-right"></i>Gérer les rôles</a></li>
-                                    </ul>
-                                </li>
-                                <li class="treeview">
-                                    <a href="#">
-                                        <i class="fa fa-cog"></i> <span>Paramètres Kobo</span>
-                                        <i class="fa fa-angle-left pull-right"></i>
-                                    </a>
-                                    <ul class="treeview-menu">
-                                        <li><a href="{% url 'update_kobo_config' %}"><i class="fa fa-angle-double-right"></i>Configurer Kobo</a></li>
-                                          </ul>
-                                </li>
-                                {% endif %}
-                                 {% endwith %}
-                                
-                        </li>
                     </ul>
                     
                 </section>

@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4" style="margin-left: 17%; max-width: 1000px;">
+  <div class="d-flex justify-content-between mb-3">
+    <h3 class="text-primary">🫀 Liste des saisies d'organes</h3>
+    <a href="{% url 'ajouter_saisies_organes' %}" class="btn btn-success">+ Nouvelle</a>
+  </div>
+  <table class="table table-bordered table-striped" id="liste_Vaccination">
+    <thead>
+      <tr>
+        <th>Espèce</th>
+        <th>Commune</th>
+        <th>Organe saisi</th>
+        <th>Motifs</th>
+        <th>Nombre</th>
+        <th>Poids (kg)</th>
+        <th>Valeur (FCFA)</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for enr in enregistrements %}
+      <tr>
+        <td>{{ enr.espece }}</td>
+        <td>{{ enr.commune }}</td>
+        <td>{{ enr.organes_saisis }}</td>
+        <td>{{ enr.motifs_saisies_organes }}</td>
+        <td>{{ enr.nombres }}</td>
+        <td>{{ enr.poids }}</td>
+        <td>{{ enr.valeur_financiere }}</td>
+        <td>
+          <a href="{% url 'modifier_saisies_organes' enr.id %}" class="btn btn-sm btn-primary">Modifier</a>
+          <a href="{% url 'supprimer_saisies_organes' enr.id %}" class="btn btn-sm btn-danger">Supprimer</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

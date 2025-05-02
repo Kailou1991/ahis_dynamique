@@ -63,7 +63,7 @@
         <div class="col-md-3">
             <div class="card text-center shadow">
                 <div class="card-body">
-                    <h4 class="card-title">Nombre de communes avec taux de séroconversion ≥ 70% </h4>
+                    <h4 class="card-title">Nombre de communes avec taux de séroconversion individuelle ≥ 70% </h4>
                     <h3 class="text-primary">{{ communes_conv }}</h3>
                 </div>
             </div>
@@ -75,7 +75,7 @@
         <div class="col-md-3">
             <div class="card text-center shadow">
                 <div class="card-body">
-                    <h4 class="card-title">Taux séroconversion vaccinés</h4>
+                    <h4 class="card-title">Taux séroconversion des animaux vaccinés</h4>
                     <h3 class="text-primary">{{ taux_vac }}%</h3>
                 </div>
             </div>
@@ -83,7 +83,7 @@
         <div class="col-md-3">
             <div class="card text-center shadow">
                 <div class="card-body">
-                    <h4 class="card-title">Taux séroconversion non vaccinés</h4>
+                    <h4 class="card-title">Taux séroconversion des animaux non vaccinés</h4>
                     <h3 class="text-danger">{{ taux_non_vac }}%</h3>
                 </div>
             </div>
@@ -92,7 +92,7 @@
         <div class="col-md-3">
             <div class="card text-center shadow">
                 <div class="card-body">
-                    <h4 class="card-title">Prévalence nationale</h4>
+                    <h4 class="card-title">Probabilité de protection nationale</h4>
                     <h3 class="text-success">{{ prevalence_nationale }}%</h3>
                 </div>
             </div>
@@ -134,11 +134,11 @@
         </div>
     </div>
 
-    <!-- Efficacité par sexe -->
+    <!-- Efficacité par sexe 
     <div class="my-4">
         <img src="data:image/png;base64,{{ graph_eff_sexe }}" class="img-fluid rounded shadow" alt="Efficacité par sexe">
     </div>
-
+-->
     <!-- Histogramme par région -->
     <div class="my-4">
         <img src="data:image/png;base64,{{ graph_region }}" class="img-fluid rounded shadow" alt="Histogramme des régions">

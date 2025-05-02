@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4" style="margin-left: 17%; max-width: 1000px;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="text-primary text-center w-100">
+          📋 Liste des enregistrements d'abattage
+      </h2>
+      <a href="{% url 'ajouter_abattage' %}" class="btn btn-success">+ Nouvel enregistrement</a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover table-bordered align-middle shadow-sm" id="liste_Vaccination">
+      <thead class="table-light text-center">
+        <tr>
+          <th>Espèce</th>
+          <th>Commune</th>
+          <th>Âge</th>
+          <th>Sexe</th>
+          <th>Nombre</th>
+          <th>Poids (kg)</th>
+          <th>Valeur (FCFA)</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for enr in enregistrements %}
+        <tr>
+          <td>{{ enr.espece }}</td>
+          <td>{{ enr.commune }}</td>
+          <td>{{ enr.ages }}</td>
+          <td>{{ enr.sexes }}</td>
+          <td>{{ enr.nombres }}</td>
+          <td>{{ enr.poids }}</td>
+          <td>{{ enr.valeur_financiere }}</td>
+          <td class="text-center">
+            <a href="{% url 'modifier_abattage' enr.id %}" class="btn btn-sm btn-primary">Modifier</a>
+            <a href="{% url 'supprimer_abattage' enr.id %}" class="btn btn-sm btn-danger">Supprimer</a>
+           
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

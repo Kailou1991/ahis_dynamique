@@ -3,10 +3,25 @@
 {% block content %}
 
 <div class="container mt-5" style="margin-left: 17%;">
-    <h2 class="text-center mb-4 text-primary">
-        <i class="fa fa-file-text"></i> Centre d’aide – Pièces à fournir
-    </h2>
+    
+    
+    <!-- En-tête République du Sénégal -->
+    <div class="text-center mb-4" id="printable-header">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <img src="{% static 'img/drapeau_senegal.jpeg' %}" alt="Drapeau Sénégal" style="height: 60px;">
+            <div>
+                <h5 class="mb-0 text-uppercase fw-bold">République du Sénégal</h5>
+                <p class="mb-0 fst-italic">Un Peuple - Un But - Une Foi</p>
+            </div>
+            <img src="{% static 'img/armoirie_senegal.jpeg' %}" alt="Armoiries Sénégal" style="height: 60px;">
+        </div>
+        <hr>
+        <h3 class="text-center text-primary">
+            <i class="fa fa-file-text"></i>Pièces à fournir pour l'établissement des actes administratifs vétérinaires
+        </h3>
+    </div>
 
+    <!-- Filtres -->
     <form method="get" class="row align-items-end mb-4 g-2">
         <div class="col-md-6">
             <label for="type_acte" class="form-label fw-bold" style="font-size: 15px;">📝 Type d'acte</label>
@@ -19,17 +34,19 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="col-md-6 text-end">
+        <div class="col-md-6 text-end" style="margin-top: 2%;">
             <button type="submit" class="btn btn-primary mt-3" style="margin-left: -15%;">🔎 Filtrer</button>
-            <button onclick="printDiv('printable-area')" class="btn btn-success mt-3 ms-2">🖨️ Imprimer</button>
+            <button onclick="printDiv('printable-area')" class="btn btn-success mt-3 ms-2" type="button">🖨️ Imprimer</button>
         </div>
     </form>
+
+    <!-- Zone imprimable -->
     <div id="printable-area">
         {% if pieces %}
             {% for type_acte, piece_list in pieces.items %}
                 <div class="card mb-4 shadow-sm">
                     <div class="card-header bg-light fw-bold">
-                        <h3> 📄 Pièces pour : <span class="text-primary">{{ type_acte.nom }}</span></h3>
+                        <h4> 📄 Pièces pour : <span class="text-primary">{{ type_acte.nom }}</span></h4>
                     </div>
                     <div class="card-body">
                         <ul class="list-group list-group-flush">
@@ -54,10 +71,10 @@
             <div class="alert alert-info text-center">
                 Aucun document trouvé pour le filtre sélectionné.
             </div>
-            
         {% endif %}
     </div>
 
+    <!-- Retour -->
     <div class="mt-4">
         <a href="{% url 'soumettre_demande' %}" class="btn btn-secondary">⬅ Retour</a>
     </div>
@@ -65,11 +82,13 @@
 
 <script>
 function printDiv(divId) {
-    var printContents = document.getElementById(divId).innerHTML;
-    var originalContents = document.body.innerHTML;
-    document.body.innerHTML = printContents;
+    const header = document.getElementById('printable-header').outerHTML;
+    const contents = document.getElementById(divId).innerHTML;
+    const original = document.body.innerHTML;
+
+    document.body.innerHTML = header + contents;
     window.print();
-    document.body.innerHTML = originalContents;
+    document.body.innerHTML = original;
     location.reload();
 }
 </script>

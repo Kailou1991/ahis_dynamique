@@ -26,7 +26,8 @@ SECRET_KEY = "django-insecure-u*rs5(zc#7e8li-)eqedxa2f2^bg0q*xuuq(*b+#5=rb%9aju)
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0', '192.168.195.95']
+
 
 
 # Application definition
@@ -72,6 +73,7 @@ INSTALLED_APPS = [
    "seroPPR",
    "actes_admin",
    "localisation_api",
+   "sante_publique",
 
    
     

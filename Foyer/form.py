@@ -29,9 +29,9 @@ class FoyerForm(forms.ModelForm):
             'date_resultat': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'),
 
             'localite': forms.TextInput(attrs={'class': 'form-control'}),
-            'lieu_suspicion': forms.TextInput(attrs={'class': 'form-control'}),
+            'lieu_suspicion':forms.Select(attrs={'class': 'form-control'}),
             'nom_lieu_suspicion': forms.TextInput(attrs={'class': 'form-control'}),
-            'nature_prelevement': forms.TextInput(attrs={'class': 'form-control'}),
+            'nature_prelevement': forms.Select(attrs={'class': 'form-control'}),
 
             'longitude': forms.NumberInput(attrs={'class': 'form-control', 'step': 'any'}),
             'latitude': forms.NumberInput(attrs={'class': 'form-control', 'step': 'any'}),

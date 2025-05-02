@@ -85,30 +85,25 @@
     </div>
 </div>
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const regionSelect = document.querySelector('select[name="region"]');
-    const departementSelect = document.querySelector('select[name="departement"]');
-    const communeSelect = document.querySelector('select[name="commune"]');
-    const categorieSelect = document.querySelector('select[name="categorie"]');
-    const acteSelect = document.querySelector('select[name="acte"]');
-
-
-
-
-
-    const blocEtablissement = document.getElementById("champ_nom_etablissement");
-    const blocImport = document.getElementById("champ_type_import");
-    const blocTransformation = document.getElementById("champ_type_transformation");
-
-    function toggleChampsSpecifiques() {
-            const selectedOption = categorieSelect.options[categorieSelect.selectedIndex].text.toLowerCase();
-
-            // Masquer tout
+    document.addEventListener('DOMContentLoaded', function () {
+        const regionSelect = document.querySelector('select[name="region"]');
+        const departementSelect = document.querySelector('select[name="departement"]');
+        const communeSelect = document.querySelector('select[name="commune"]');
+        const categorieSelect = document.querySelector('select[name="categorie"]');
+        const acteSelect = document.querySelector('select[name="acte"]');
+    
+        const blocEtablissement = document.getElementById("champ_nom_etablissement");
+        const blocImport = document.getElementById("champ_type_import");
+        const blocTransformation = document.getElementById("champ_type_transformation");
+    
+        // Affichage dynamique des champs selon la catégorie
+        function toggleChampsSpecifiques() {
+            const selectedOption = categorieSelect.options[categorieSelect.selectedIndex]?.text?.toLowerCase() || '';
+    
             blocEtablissement.classList.add("d-none");
             blocImport.classList.add("d-none");
             blocTransformation.classList.add("d-none");
-
-            // Affichage selon mots-clés dans la catégorie
+    
             if (selectedOption.includes("établissement")) {
                 blocEtablissement.classList.remove("d-none");
             }
@@ -119,82 +114,76 @@ document.addEventListener('DOMContentLoaded', function () {
                 blocTransformation.classList.remove("d-none");
             }
         }
-
+    
+        // Mise à jour des départements selon la région
+        function updateDepartements() {
+            const regionId = regionSelect.value;
+            if (regionId) {
+                fetch(`/api/departements/?region_id=${regionId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        departementSelect.innerHTML = '<option value="">Sélectionner un département</option>';
+                        data.forEach(dept => {
+                            departementSelect.innerHTML += `<option value="${dept.id}">${dept.Nom}</option>`;
+                        });
+                        communeSelect.innerHTML = '<option value="">Sélectionner une commune</option>';
+                    });
+            } else {
+                departementSelect.innerHTML = '<option value="">Sélectionner un département</option>';
+                communeSelect.innerHTML = '<option value="">Sélectionner une commune</option>';
+            }
+        }
+    
+        // Mise à jour des communes selon le département
+        function updateCommunes() {
+            const departementId = departementSelect.value;
+            if (departementId) {
+                fetch(`/api/communes/?departement_id=${departementId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        communeSelect.innerHTML = '<option value="">Sélectionner une commune</option>';
+                        data.forEach(com => {
+                            communeSelect.innerHTML += `<option value="${com.id}">${com.Nom}</option>`;
+                        });
+                    });
+            } else {
+                communeSelect.innerHTML = '<option value="">Sélectionner une commune</option>';
+            }
+        }
+    
+        // Mise à jour des types d’actes selon la catégorie
+        function updateActes() {
+            const categorieId = categorieSelect.value;
+            if (categorieId) {
+                fetch(`/ajax/load-actes/?categorie=${categorieId}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        acteSelect.innerHTML = '<option value="">Sélectionner un acte</option>';
+                        data.forEach(acte => {
+                            acteSelect.innerHTML += `<option value="${acte.id}">${acte.nom}</option>`;
+                        });
+                    });
+            } else {
+                acteSelect.innerHTML = '<option value="">Sélectionner un acte</option>';
+            }
+        }
+    
+        // Événements listeners
+        if (regionSelect) regionSelect.addEventListener("change", updateDepartements);
+        if (departementSelect) departementSelect.addEventListener("change", updateCommunes);
         if (categorieSelect) {
-            // Initialiser à l’ouverture si une catégorie est déjà sélectionnée
-            toggleChampsSpecifiques();
-
-            // Recalcul au changement
+            categorieSelect.addEventListener("change", updateActes);
             categorieSelect.addEventListener("change", toggleChampsSpecifiques);
         }
-    function updateDepartements() {
-        const regionId = regionSelect.value;
-        if (regionId) {
-            fetch(`/ajouter_chiffre_vaccination/get_departements/?region_id=${regionId}`)
-                .then(response => response.json())
-                .then(data => {
-                    departementSelect.innerHTML = '<option value="">Sélectionner un département</option>';
-                    data.forEach(departement => {
-                        departementSelect.innerHTML += `<option value="${departement.id}">${departement.Nom}</option>`;
-                    });
-                    communeSelect.innerHTML = '<option value="">Sélectionner une commune</option>';
-                });
-        } else {
-            departementSelect.innerHTML = '<option value="">Sélectionner un département</option>';
-            communeSelect.innerHTML = '<option value="">Sélectionner une commune</option>';
+    
+        // Initialisation si les valeurs sont préremplies
+        if (regionSelect?.value) updateDepartements();
+        if (departementSelect?.value) updateCommunes();
+        if (categorieSelect?.value) {
+            updateActes();
+            toggleChampsSpecifiques();
         }
-    }
-
-      // Cascade région → département → commune
-     
-        regionSelect.addEventListener("change", function() {
-            fetch(`/api/departements/?region_id=${regionSelect.value}`)
-                .then(response => response.json())
-                .then(data => {
-                    departementSelect.innerHTML = '<option value="">---------</option>';
-                    data.forEach(dept => {
-                        departementSelect.innerHTML += `<option value="${dept.id}">${dept.Nom}</option>`;
-                    });
-                    communeSelect.innerHTML = '<option value="">---------</option>';
-                });
-        });
-
-        departementSelect.addEventListener("change", function() {
-            fetch(`/api/communes/?departement_id=${departementSelect.value}`)
-                .then(response => response.json())
-                .then(data => {
-                    communeSelect.innerHTML = '<option value="">---------</option>';
-                    data.forEach(com => {
-                        communeSelect.innerHTML += `<option value="${com.id}">${com.Nom}</option>`;
-                    });
-                });
-        });
-
-    function updateActes() {
-        const categorieId = categorieSelect.value;
-        if (categorieId) {
-            fetch(`/ajax/load-actes/?categorie=${categorieId}`)
-                .then(response => response.json())
-                .then(data => {
-                    acteSelect.innerHTML = '<option value="">Sélectionner un acte</option>';
-                    data.forEach(acte => {
-                        acteSelect.innerHTML += `<option value="${acte.id}">${acte.nom}</option>`;
-                    });
-                });
-        } else {
-            acteSelect.innerHTML = '<option value="">Sélectionner un acte</option>';
-        }
-    }
-
-    // Lien des événements aux bons éléments
-    regionSelect.addEventListener('change', updateDepartements);
-    departementSelect.addEventListener('change', updateCommunes);
-    categorieSelect.addEventListener('change', updateActes);
-
-    // Initialisation (si valeurs déjà sélectionnées)
-    if (regionSelect.value) updateDepartements();
-    if (departementSelect.value) updateCommunes();
-    if (categorieSelect.value) updateActes();
-});
-</script>
+    });
+    </script>
+    
 {% endblock %}

@@ -74,8 +74,7 @@ INSTALLED_APPS = [
    "actes_admin",
    "localisation_api",
    "sante_publique",
-
-   
+   "integration_kobo",   
     
 
 
@@ -136,7 +135,7 @@ WSGI_APPLICATION = "AHIS001.wsgi.application"
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'ahischad',
+        'NAME': 'DB_AHIS_NIGER',
         'USER': 'postgres',
         'PASSWORD': 'Mounkaila@1991',
         'HOST': 'localhost',

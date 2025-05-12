@@ -5,18 +5,11 @@ from ObjectifVaccination.models import ObjectifVaccination
 from ChiffreVaccination.models import ChiffreVaccination
 from .formstatVac import FiltreStatistiquesForm
 from django.db.models import Sum, F
-from django.contrib.auth.decorators import user_passes_test
-from .forms import KoboToolboxConfigForm
 from django.shortcuts import render, redirect
 from django.contrib.auth.forms import UserCreationForm
-from django.contrib.auth import login
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import UserCreationForm
 from .decorators import group_required
-from .models import KoboToolboxConfig
-from django.contrib import messages
 from django.contrib.auth import authenticate, login as auth_login
 import logging
 import requests
@@ -28,7 +21,6 @@ from folium.plugins import MarkerCluster
 import matplotlib.cm as cm
 import matplotlib.colors as mcolors
 from django.http import JsonResponse
-from .models import KoboToolboxConfig
 from ChiffreVaccination.models import ChiffreVaccination
 from Campagne.models import Campagne
 from Maladie.models import Maladie
@@ -49,101 +41,6 @@ from Foyer.views import *
 from Personnel.views import*
 from produit.views import*
 from actes_admin.views import liste_demandes
- ################################kobo connections########################
-def get_kobo_credentials(user):
-    """Récupère les URLs et tokens pour tous les formulaires KoboToolbox d'un utilisateur donné."""
-    try:
-        config = KoboToolboxConfig.objects.get(user=user)
-        return {
-            "kobo_url": config.kobo_url,  # URL de base Kobo
-            "forms": {
-                "vaccination": {
-                    "api_url": f"{config.kobo_url}/assets/{config.uid_form_vaccination}/submissions/?format=json",
-                    "token": config.token_form_vaccination,
-                },
-                "surveillance": {
-                    "api_url": f"{config.kobo_url}/assets/{config.uid_form_surveillance}/submissions/?format=json",
-                    "token": config.token_form_surveillance,
-                },
-                "mobilite": {
-                    "api_url": f"{config.kobo_url}/assets/{config.uid_form_mobilite}/submissions/?format=json",
-                    "token": config.token_form_mobilite,
-                },
-                "infrastructure": {
-                    "api_url": f"{config.kobo_url}/assets/{config.uid_form_infrastructure}/submissions/?format=json",
-                    "token": config.token_form_infrastructure,
-                },
-            }
-        }
-    except KoboToolboxConfig.DoesNotExist:
-        return None
-
-
-
-
-##################################get_totals####################
-
-
-def get_totals(request, selected_campagne=None, selected_region=None, selected_maladie=None, selected_espece=None):
-    filters = Q()
-    
-    if selected_campagne:
-        filters &= Q(campagne=selected_campagne)
-    if selected_region:
-        filters &= Q(region=selected_region)
-    if selected_maladie:
-        filters &= Q(maladie=selected_maladie)
-    if selected_espece:
-        filters &= Q(espece=selected_espece)
-    
-    # Filtrer par departement_id et region_id de la session
-    departement_id = request.session.get('departement_id')
-    region_id = request.session.get('region_id')
-    
-    if departement_id:
-        filters &= Q(departement=departement_id)
-    if region_id:
-        filters &= Q(region=region_id)
-   
-    total_vaccine = ChiffreVaccination.objects.filter(filters).aggregate(Sum('effectif_vacciné'))['effectif_vacciné__sum'] or 0
-    total_marked = ChiffreVaccination.objects.filter(filters).aggregate(Sum('effectif_marqué'))['effectif_marqué__sum'] or 0
-    total_eleveur=ChiffreVaccination.objects.filter(filters).aggregate(Sum('nombre_eleveur'))['nombre_eleveur__sum'] or 0
-    dose_perdu_PPR=ChiffreVaccination.objects.filter(filters).aggregate(Sum('doses_perdus_PPR'))['doses_perdus_PPR__sum'] or 0
-    dose_perdu_PPCB=ChiffreVaccination.objects.filter(filters).aggregate(Sum('doses_perdus_PPCB'))['doses_perdus_PPCB__sum'] or 0
- 
-    return total_vaccine, total_marked,dose_perdu_PPR,total_eleveur,dose_perdu_PPCB
-
-
-
-
-
-def calculer_taux_realisationDP(maladie, region_id=None, campagne=None):
-    try:
-        filters = {}
-
-        if campagne:
-            filters["campagne"] = campagne
-        if maladie:
-            filters["maladie"] = maladie
-        if region_id:
-            filters["region"] = region_id
-
-        total_objectifs = ObjectifVaccination.objects.filter(**filters).aggregate(Sum("objectif"))["objectif__sum"] or 0
-        print('total_objectifs:::')
-        print(total_objectifs)
-        print("campagne")
-        print(campagne)
-        total_vaccinations = ChiffreVaccination.objects.filter(**filters).aggregate(Sum("effectif_vacciné"))["effectif_vacciné__sum"] or 0
-
-        return round((total_vaccinations / total_objectifs * 100), 2) if total_objectifs > 0 else 0
-    
-    except ZeroDivisionError:
-        return 0
-    except Exception as e:
-        print(f"❌ Erreur lors du calcul du taux de réalisation : {e}")
-        return 0
-
-        
 
 def foyer(region_id=None, departement_id=None):
     TauxKBT = 0
@@ -171,136 +68,22 @@ def foyer(region_id=None, departement_id=None):
         TauxResultat = math.ceil((nbre_foyer_resultat / total_foyers) * 100)
 
     return total_foyers,TauxKBT, TauxPrev, TauxResultat, nbre_foyer_resultat,maladie_summary
-def get_dashboard_context(request):
-    """
-    Génère et retourne le contexte pour le tableau de bord.
-    """
-
-
-    user = User.objects.get(username="ahis")  # Remplace par l'utilisateur approprié
-    kobo_credentials = get_kobo_credentials(user)
-
-    if kobo_credentials:
-        for form, data in kobo_credentials["forms"].items():
-            print(f"Formulaire: {form}")
-            print(f"URL API: {data['api_url']}")
-            print(f"Token: {data['token']}")
-            print("------")
-    else:
-        print("Aucune configuration trouvée pour cet utilisateur.")
-
-    # Récupération des paramètres depuis la session
-    region_id = request.session.get('region_id') or None
-    departement_id = request.session.get('departement_id') or None
-    campagne_id = Campagne.objects.all().order_by('id').last()
-    if campagne_id:
-        campagne_id = campagne_id.id
-    campagne_nom=Campagne.objects.filter(id=campagne_id).values('Campagne').first()
-    ppr_record = Maladie.objects.filter(Maladie="PPR").values('id').first()
-    if ppr_record:
-        ppr_id = ppr_record['id']
-    else:
-        ppr_id = None
-    
-   
-    ppcb_record = Maladie.objects.filter(Maladie="PPCB").values('id').first()
-    if ppcb_record:
-        ppcb_id = ppcb_record['id']
-    else:
-        ppcb_id = None
-    # Calculs spécifiques aux maladies (PPR et PPCB)
-    total_foyers, TauxKBT, TauxPrev, TauxResultat, nbre_foyer_resultat, maladie_summary = foyer(
-        region_id=region_id, departement_id=departement_id
-    )
-    
-    # Sélection des paramètres de campagne et région
-    selected_campagne = campagne_id
-    selected_region = region_id
-    selected_espece = None  # Peut être défini si besoin
-
-    ## PPR
-    df_objectifs_PPR, df_vaccinations_PPR = load_vaccination_data(
-        request, campagne=selected_campagne, region=selected_region, maladie=ppr_id, espece=selected_espece
-    )
-
-   
-
-    ## PPCB
-    df_objectifs_PPCB, df_vaccinations_PPCB = load_vaccination_data(
-        request, campagne=selected_campagne, region=selected_region, maladie=ppcb_id, espece=selected_espece
-    )
-
-    taux_kbt_vaccination= taux_rapport_kbt(
-        request, campagne=selected_campagne, region=selected_region, maladie=None, espece=selected_espece
-    )
-
-    Taux_realisation_PPR=calculer_taux_realisationDP(ppr_id,region_id=selected_region,campagne=selected_campagne)
-    Taux_realisation_PPCB=calculer_taux_realisationDP(ppcb_id,region_id=selected_region,campagne=selected_campagne)
-    #################### Carte infrastructure ############################################
-   
-    # Générer le contexte
-    context = {
-        
-        'TauxKBT_foyer': TauxKBT,
-        'TauxPrev': TauxPrev,
-        'TauxResultat': TauxResultat,
-        'nbre_foyer_resultat': nbre_foyer_resultat,
-        'maladie_summary': maladie_summary,
-        'total_foyers': total_foyers,
-        'region_id': region_id,
-        'departement_id': departement_id,
-        'taux_kbt_vaccination': taux_kbt_vaccination or 0,
-        'Taux_realisation_PPR':Taux_realisation_PPR or 0,
-        'Taux_realisation_PPCB':Taux_realisation_PPCB or 0,
-        
-        'campagne_nom':campagne_nom
-    }
-
-    # Ajout des données de vaccination si elles existent
-    if not df_vaccinations_PPR.empty:
-        total_vaccine_PPR, total_marked_PPR,dose_perdu_PPR,total_eleveur,dose_perdu_PPCB = get_totals(request, selected_campagne , selected_region, ppr_id, selected_espece)
-        marking_rate_PPR = (total_marked_PPR / total_vaccine_PPR * 100) if total_vaccine_PPR > 0 else 0
-        context.update({
-            'graph_tendance_mensuelle_PPR': get_tendance_mensuelle(df_vaccinations_PPR),
-            'total_vaccine_PPR': total_vaccine_PPR or 0,
-            'total_marked_PPR': total_marked_PPR or 0,
-            'marking_rate_PPR': marking_rate_PPR or 0
-        })
-
-    if not df_vaccinations_PPCB.empty:
-       # total_vaccine, total_marked,dose_perdu_PPR,total_eleveur,dose_perdu_PPCB = get_totals(request, selected_campagne or None, selected_region or None, selected_maladie or None, selected_espece or None)
-       
-        total_vaccine, total_marked,dose_perdu_PPR,total_eleveur,dose_perdu_PPCB = get_totals(request, selected_campagne , selected_region, ppcb_id, selected_espece)
-       
-        context.update({
-            'graph_tendance_mensuelle_PPCB': get_tendance_mensuelle(df_vaccinations_PPCB),
-            'total_vaccine_PPCB': total_vaccine or 0,
-            
-        })
-
-    # Générer la synthèse
-    if not df_vaccinations_PPR.empty or not df_vaccinations_PPCB.empty:
-        df_synthese = generate_synthese(selected_campagne, None, selected_espece)
-        context['table_synthese'] = df_synthese.to_dict(orient='records')
-
-    return context
-
 
 #Gestion des groupes utilisateurs
 @group_required('Administrateur Système')
 def system_admin_view(request):
-    context = get_dashboard_context(request)
-    return render(request, 'profil/system_admin.html', context)
+   
+    return render(request, 'profil/system_admin.html')
 
 @group_required('Administrateur Régional')
 def regional_admin_view(request):
-  context = get_dashboard_context(request)
-  return render(request, 'profil/regional_admin.html',context)
+ 
+  return render(request, 'profil/regional_admin.html')
 
 @group_required('Administrateur Départemental')
 def departemental_admin_view(request):
-   context = get_dashboard_context(request)
-   return render(request, 'profil/departemental_admin.html',context)
+  
+   return render(request, 'profil/departemental_admin.html')
 
 
 @group_required('Animateur de la Surveillance')

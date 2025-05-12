@@ -6,8 +6,7 @@ urlpatterns = [
     path('register/', views.register_view, name='register'),
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
-    path('update_kobo_config/', views.update_kobo_config, name='update_kobo_config'),
-    # Autres URL de votre application
+       
 ]
 
 # accounts/urls.py
@@ -26,7 +25,6 @@ from .views import (
     agent_suivi_admin_view,
     login_view,
     register_view,
-    update_kobo_config,
     logout_view,
     #dashbord_view,
     calcul_statistiques_vaccination,
@@ -49,8 +47,6 @@ urlpatterns = [
     path('agent_suivi-admin/', agent_suivi_admin_view, name='agent_suivi_admin'),
     path('register/', register_view, name='register'),
     path('accounts/logout/', logout_view, name='logout'),
-    #path('dashbord/', dashbord_view, name='dashbordgeneral'),
-    path('update_kobo_config/',update_kobo_config, name='update_kobo_config'),
     path('statistiques/', calcul_statistiques_vaccination, name='statistiques_vaccination'),
 
  

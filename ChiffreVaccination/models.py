@@ -21,19 +21,6 @@ class ChiffreVaccination(models.Model):
     espece = models.ForeignKey(Espece, on_delete=models.CASCADE)
     effectif_vacciné = models.IntegerField()
     effectif_marqué = models.IntegerField(default=0,null=True)
-    nombre_eleveur = models.IntegerField(default=0,null=True)
-    doses_perdus_PPR = models.IntegerField(default=0,null=True)
-    doses_perdus_PPCB = models.IntegerField(default=0,null=True)
-    code_equipe = models.CharField(max_length=50, blank=True, null=True)
-    
-    # ✅ Nouveau champ ajouté ici
-    type_equipe = models.CharField(
-        max_length=10,
-        choices=TYPE_EQUIPE_CHOICES,
-        default='publique',
-        verbose_name="Type d'équipe"
-    )
-
     region = models.ForeignKey(Region, on_delete=models.CASCADE)
     departement = models.ForeignKey(Departement, on_delete=models.CASCADE, null=True, blank=True)
     commune = models.ForeignKey(Commune, on_delete=models.CASCADE, null=True, blank=True)

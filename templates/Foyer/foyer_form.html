@@ -208,11 +208,8 @@
         const resultatLabo = document.getElementById('id_resultat_laboratoire');
         const champsLabo = [
             'date_reception_prelevement', 'date_resultat',
-            'nbre_echant_recu', 'nbre_echant_positif',
-            'nbre_echant_inexploitable', 'nbre_echant_nonconforme',
-            'laboratoire', 'type_test_labo', 'service_labo',
-            'absence_reactifs', 'resultats_nonconformes',
-            'recommandations_suivi', 'fichier_resultat'
+            'nbre_echant_recu','absence_reactifs'
+            
         ].map(id => document.getElementById(`id_${id}`)?.closest('.mb-3'));
     
         function toggleChampsResultatLabo() {
@@ -225,6 +222,29 @@
         if (resultatLabo) {
             resultatLabo.addEventListener('change', toggleChampsResultatLabo);
             toggleChampsResultatLabo();
+        }
+
+
+
+        // 🔁 reactif labo == NON
+        const abscencereactif = document.getElementById('id_absence_reactifs');
+        const champsLaboreactif = [
+             'nbre_echant_positif',
+            'nbre_echant_inexploitable', 'nbre_echant_nonconforme',
+            'laboratoire', 'type_test_labo', 'service_labo',
+            'recommandations', 'fichier_resultat'
+        ].map(id => document.getElementById(`id_${id}`)?.closest('.mb-3'));
+    
+        function toggleChampsReactifsLabo() {
+            const afficher = abscencereactif.value === 'NON';
+            champsLaboreactif.forEach(champ => {
+                if (champ) champ.style.display = afficher ? 'block' : 'none';
+            });
+        }
+    
+        if (abscencereactif) {
+            abscencereactif.addEventListener('change', toggleChampsReactifsLabo);
+            toggleChampsReactifsLabo();
         }
     });
     </script>

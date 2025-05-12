@@ -9,6 +9,7 @@
         <thead>
             <tr>
                 <th>Nom du Produit</th>
+                <th>Type Produit</th>
                 <th>Classe</th>
                 <th>Numéro AMM</th>
                 <th>Date de Délivrance AMM</th>
@@ -23,11 +24,15 @@
             {% for produit in produits %}
             <tr>
                 <td>{{ produit.nom_du_produit }}</td>
+                <td>{{ produit.type_produit }}</td>
                 <td>{{ produit.classe_therapeutique }}</td>
-                <td>{{ produit.numero_autorisation_AMM }}</td>
-                <td>{{ produit.date_delivrance_AMM|date:"d/m/Y" }}</td>
-                <td>{{ produit.numero_decision_AMM }}</td>
-                <td>{{ produit.status_AMM }}</td>
+                
+               <td>{{ produit.numero_autorisation_AMM }}</td>
+               <td>{{ produit.date_delivrance_AMM|date:"d/m/Y" }}</td>
+               <td>{{ produit.numero_decision_AMM }}</td>
+               
+              <td>{% if produit.type_produit == 'MEDICAMENT' %}{{ produit.status_AMM }}</td>
+              {% else %}None {% endif %}
                 <td><a href="{% url 'produitVet_detail' produit.pk %}" class="btn btn-info btn-sm"><i class="fa fa-table"></i> Détails</a></td>
                 <td> <a href="{% url 'produitVet_update' produit.pk %}" class="btn btn-warning btn-sm"><i class="fa fa-edit"></i> Modifier</a></td>
                 <td><a href="{% url 'produitVet_delete' produit.pk %}" class="btn btn-danger btn-sm"><i class="fa fa-warning"></i> Supprimer</a></td>

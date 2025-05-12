@@ -47,16 +47,7 @@ from data_initialization.decorators import group_required
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Superviseur de Campagne','Directeur de la Santé Animale')
 def ajouter_chiffre_vaccination(request):
-    #traiter_donnees_kobo(request)
-
-    #data_list, fetch_messages = fetch_data_from_kobo(request)  # Récupérer les données et les messages
-    messages=None
-    #messages= fetch_messages if fetch_messages else []
-
-    #if data_list:
-     #   insertion_messages = inserer_donnees_vaccination(data_list)  # Récupérer les messages de la fonction
-      #  messages.extend(insertion_messages)
-
+    messages = []  # Initialiser messages comme une liste
     if request.method == 'POST':
         form = ChiffreVaccinationForm(request.POST, user=request.user, session=request.session)
         if form.is_valid():
@@ -135,427 +126,192 @@ def taux_rapport_kbt(request, campagne=None, region=None, maladie=None, espece=N
 
 #################graphes pour le tableau de bord
 
-def generate_synthese(campagne=None, maladie=None, espece=None, region=None):
-    # Récupérer les données de la base de données
-    vaccinations = ChiffreVaccination.objects.values(
-        'campagne__Campagne', 'maladie__Maladie', 'espece__Espece', 
-        'region__Nom', 'departement__Nom', 'code_equipe', 
-        'effectif_vacciné', 'effectif_marqué', 'nombre_eleveur', 
-        'doses_perdus_PPR', 'doses_perdus_PPCB'
-    )
-
-    # Appliquer les filtres si des paramètres sont passés
-    if campagne:
-        vaccinations = vaccinations.filter(campagne=campagne)
-    if maladie:
-        vaccinations = vaccinations.filter(maladie=maladie)
-    if espece:
-        vaccinations = vaccinations.filter(espece=espece)
-    if region:
-        vaccinations = vaccinations.filter(region=region)
-
-    # Vérifier si la requête retourne des résultats
-    if not vaccinations.exists():
-        return pd.DataFrame()  # Retourner un DataFrame vide pour éviter KeyError
-
-    # Convertir les données en DataFrame
-    df_vaccinations = pd.DataFrame(list(vaccinations))
-
-    # Vérifier que les colonnes attendues existent bien
-    expected_columns = {
-        'campagne__Campagne', 'maladie__Maladie', 'espece__Espece',
-        'region__Nom', 'departement__Nom', 'code_equipe',
-        'effectif_vacciné', 'effectif_marqué', 'nombre_eleveur',
-        'doses_perdus_PPR', 'doses_perdus_PPCB'
-    }
-
-    if not expected_columns.issubset(df_vaccinations.columns):
-        print("Colonnes manquantes:", expected_columns - set(df_vaccinations.columns))
-        return pd.DataFrame()  # Retourner un DataFrame vide si les colonnes sont absentes
-
-    # Grouper les données par Campagne, Maladie, Espèce, Région, Département et Équipe
-    df_synthese = df_vaccinations.groupby([
-        'campagne__Campagne', 'maladie__Maladie', 'espece__Espece', 
-        'region__Nom', 'departement__Nom', 'code_equipe'
-    ]).agg({
-        'effectif_vacciné': 'sum',
-        'effectif_marqué': 'sum',
-        'nombre_eleveur': 'sum',
-        'doses_perdus_PPR': 'sum',
-        'doses_perdus_PPCB': 'sum'
-    }).reset_index()
-
-    return df_synthese
-
-
-
-
-# Charger les données
-def load_vaccination_data(request, campagne=None, region=None, maladie=None, espece=None):
-    departement_id = request.session.get('departement_id')
-    region_id = request.session.get('region_id')
-    
-    objectifs = ObjectifVaccination.objects.values(
-        'campagne', 'maladie', 'region', 'espece', 'objectif','effectif_eligible'
-    )
-    vaccinations = ChiffreVaccination.objects.values(
-        'date_vaccination', 'maladie', 'region', 'espece', 'effectif_vacciné'
-    )
-
-    if campagne:
-        objectifs = objectifs.filter(campagne=campagne)
-        vaccinations = vaccinations.filter(campagne=campagne)
-    if region:
-        objectifs = objectifs.filter(region=region)
-        vaccinations = vaccinations.filter(region=region)
-    if maladie:
-        objectifs = objectifs.filter(maladie=maladie)
-        vaccinations = vaccinations.filter(maladie=maladie)
-    if espece:
-        objectifs = objectifs.filter(espece=espece)
-        vaccinations = vaccinations.filter(espece=espece)
-    
-    # Filtrer par departement_id et region_id de la session
-    if departement_id:
-        objectifs = objectifs.filter(departement=departement_id)
-        vaccinations = vaccinations.filter(departement=departement_id)
-    if region_id:
-        objectifs = objectifs.filter(region=region_id)
-        vaccinations = vaccinations.filter(region=region_id)
-
-    df_objectifs = pd.DataFrame(list(objectifs))
-    df_vaccinations = pd.DataFrame(list(vaccinations))
-
-    # Convertir la colonne 'date_vaccination' en datetime
-    if not df_vaccinations.empty:
-        df_vaccinations['date_vaccination'] = pd.to_datetime(df_vaccinations['date_vaccination'], errors='coerce')
-
-    return df_objectifs, df_vaccinations
-
-
-def fig_to_base64(fig):
-    buf = io.BytesIO()
-    fig.savefig(buf, format='png')
-    buf.seek(0)
-    return 'data:image/png;base64,' + urllib.parse.quote(base64.b64encode(buf.read()).decode())
-
-def get_tendance_mensuelle(df_vaccinations):
-    df_vaccinations['month'] = df_vaccinations['date_vaccination'].dt.to_period('M')
-    monthly_vaccinations = df_vaccinations.groupby('month')['effectif_vacciné'].sum()
-
+def generate_graph(x, y, title, xlabel, ylabel, chart_type='bar', y2=None):
+    plt.switch_backend('Agg')
     fig, ax = plt.subplots()
-    monthly_vaccinations.plot(ax=ax)
-    ax.set_title('Tendance Mensuelle des Vaccinations')
-    ax.set_xlabel('Mois')
-    ax.set_ylabel('')
-    for i, value in enumerate(monthly_vaccinations):
-        ax.text(i, value, str(value), ha='center')
 
-    return fig_to_base64(fig)
-
-
-
-
-def get_vaccination_par_region(df_vaccinations):
-    # Vérifier si 'region' contient des IDs et faire une jointure pour récupérer les noms des régions
-    if 'region' in df_vaccinations.columns and df_vaccinations['region'].dtype == 'int64':
-        region_mapping = pd.DataFrame(list(Region.objects.values('id', 'Nom')))
-        df_vaccinations = df_vaccinations.merge(region_mapping, left_on='region', right_on='id', how='left')
-        df_vaccinations.drop(columns=['region', 'id'], inplace=True)  # Supprimer les colonnes inutiles
-
-    # Grouper par nom de région et sommer les effectifs vaccinés
-    region_vaccinations = df_vaccinations.groupby('Nom')['effectif_vacciné'].sum()
-
-    # Générer des couleurs différentes pour chaque barre
-    colors = cm.get_cmap('tab10', len(region_vaccinations))  # Palette de couleurs
-
-    # Création du graphique avec les dimensions spécifiées
-    fig, ax = plt.subplots(figsize=(12, 8))  # Taille de la figure (width=12, height=8)
-    bars = ax.bar(region_vaccinations.index, region_vaccinations, color=[colors(i) for i in range(len(region_vaccinations))])
-
-    # Personnalisation du graphique
-    ax.set_title('Vaccination par Région')
-    ax.set_xlabel('Région')
-    ax.set_ylabel('')  # Supprimer le label de l'axe Y
-    ax.yaxis.set_visible(False)  # Masquer l'axe Y
-
-    # Ajustement des étiquettes de l'axe X pour éviter le chevauchement
-    ax.set_xticklabels(region_vaccinations.index, rotation=45, ha='right', fontsize=10)  # Rotation de 45° et alignement à droite
-    plt.xticks(rotation=45, ha='right')  # Rotation et alignement
-
-    # Ajouter les valeurs au-dessus des barres avec séparateurs de milliers (espace)
-    for bar, value in zip(bars, region_vaccinations):
-        ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height(), f"{value:,.0f}".replace(",", " "), 
-                ha='center', va='bottom', fontsize=9, fontweight='bold')
-
-    plt.tight_layout()  # Ajuster les espacements pour éviter le chevauchement
-
-    return fig_to_base64(fig)
-
-
-
-def get_repartition_espece(df_vaccinations):
-    try:
-        # Vérifier si 'espece' est présent et contient des IDs numériques
-        if 'espece' in df_vaccinations.columns and pd.api.types.is_integer_dtype(df_vaccinations['espece']):
-            espece_mapping = pd.DataFrame(list(Espece.objects.values('id', 'Espece')))
-            
-            # Vérifier si la table Espece n'est pas vide
-            if espece_mapping.empty:
-                raise ValueError("La table Espece est vide, impossible de faire la jointure.")
-
-            df_vaccinations = df_vaccinations.merge(espece_mapping, left_on='espece', right_on='id', how='left')
-            df_vaccinations.drop(columns=['espece', 'id'], inplace=True)  # Supprimer les colonnes inutiles
-
-        # Vérifier si la colonne 'Espece' existe après la jointure
-        if 'Espece' not in df_vaccinations.columns:
-            raise KeyError("La colonne 'Espece' est absente après la jointure.")
-
-        # Grouper par nom d'espèce et sommer les effectifs vaccinés
-        espece_vaccinations = df_vaccinations.groupby('Espece')['effectif_vacciné'].sum().fillna(0)
-
-        # Vérifier si le DataFrame est vide après le groupby
-        if espece_vaccinations.empty:
-            raise ValueError("Aucune donnée disponible pour la répartition par espèce.")
-
-        # Création du graphique en camembert
-        fig, ax = plt.subplots()
-
-        espece_vaccinations.plot(kind='pie', ax=ax, autopct='%1.1f%%', startangle=90, cmap='tab10')
-
-        # Personnalisation du graphique
-        ax.set_title('Répartition par Espèce')
-        ax.set_ylabel('')  # Supprimer le label de l'axe Y
-        ax.set_xlabel('')  # Supprimer le label de l'axe X
-
-        return fig_to_base64(fig)
-    
-    except KeyError as ke:
-        print(f"Erreur : Colonne manquante - {ke}")
-    except ValueError as ve:
-        print(f"Erreur : {ve}")
-    except Exception as e:
-        print(f"Erreur inattendue : {e}")
-
-    return None  # Retourner None en cas d'erreur pour éviter un crash
-
-
-
-def get_performance_region(maladie_id, campagne_id):
-    try:
-        # Récupérer les noms complets de la maladie et de la campagne
-        maladie_obj = Maladie.objects.get(id=maladie_id)
-        campagne_obj = Campagne.objects.get(id=campagne_id)
-        maladie_nom = maladie_obj.Maladie
-        campagne_nom = campagne_obj.Campagne
-
-        # Récupération des objectifs par région
-        objectifs = (
-            ObjectifVaccination.objects.filter(maladie_id=maladie_id, campagne_id=campagne_id)
-            .values("region__Nom")  # Utilisation du nom de la région
-            .annotate(total_objectif=Sum("objectif"))
-        )
-
-        # Récupération des vaccinations par région
-        vaccinations = (
-            ChiffreVaccination.objects.filter(maladie_id=maladie_id, campagne_id=campagne_id)
-            .values("region__Nom")  # Utilisation du nom de la région
-            .annotate(total_vacciné=Sum("effectif_vacciné"))
-        )
-
-        # Conversion en DataFrame pandas
-        df_objectifs = pd.DataFrame(list(objectifs)).rename(columns={"region__Nom": "region"})
-        df_vaccinations = pd.DataFrame(list(vaccinations)).rename(columns={"region__Nom": "region"})
-
-        # Fusionner les résultats
-        df_merged = df_objectifs.merge(df_vaccinations, on="region", how="left").fillna(0)
-
-        # Calcul du taux de réalisation par région
-        df_merged["taux_réalisation"] = (
-            df_merged["total_vacciné"] / df_merged["total_objectif"] * 100
-        ).round(2)
-
-        # Tri des données par taux de réalisation décroissant
-        df_merged = df_merged.sort_values(by="taux_réalisation", ascending=False)
-
-        # Création du graphique avec une couleur unique par région
-        fig, ax = plt.subplots(figsize=(12, 6))
-        colors = sns.color_palette("husl", len(df_merged))  # Générer des couleurs uniques
-        bars = ax.bar(df_merged["region"], df_merged["taux_réalisation"], color=colors, edgecolor="black")
-
-        # Ajout des valeurs sur les barres
+    if chart_type == 'bar':
+        colors = plt.cm.tab20.colors
+        color_list = [colors[i % len(colors)] for i in range(len(x))]
+        bars = ax.bar(x, y, color=color_list)
         for bar in bars:
-            ax.text(
-                bar.get_x() + bar.get_width() / 2,
-                bar.get_height() + 1,
-                f"{bar.get_height():.1f}%",
-                ha="center",
-                va="bottom",
-                fontsize=10,
-            )
+            height = bar.get_height()
+            ax.annotate(f'{height:,.0f}'.replace(',', ' '), 
+                        xy=(bar.get_x() + bar.get_width() / 2, height), 
+                        xytext=(0, 3), textcoords="offset points",
+                        ha='center', va='bottom', fontsize=8)
+        ax.yaxis.set_visible(False)
 
-        # Titres et labels
-        ax.set_title(f"Taux de Réalisation par Région ({maladie_nom} - {campagne_nom})", fontsize=14)
-        ax.set_xlabel("Région", fontsize=12)
-        ax.set_ylabel("Taux de Réalisation (%)", fontsize=12)
-        ax.set_ylim(0, 100)
+    elif chart_type == 'grouped_bar' and y2:
+        bar_width = 0.35
+        index = range(len(x))
+        colors = plt.cm.tab10.colors
+        bars1 = ax.bar([i - bar_width/2 for i in index], y, bar_width, label='Objectif', color=colors[0])
+        bars2 = ax.bar([i + bar_width/2 for i in index], y2, bar_width, label='Vaccinés', color=colors[1])
+        ax.set_xticks(index)
+        ax.set_xticklabels(x, rotation=45, ha='right')
 
-        # Rotation des labels pour lisibilité
-        plt.xticks(rotation=45, ha="right")
+        for i, val in enumerate(y):
+            ax.annotate(f'{val:,.0f}'.replace(',', ' '), 
+                        xy=(i - bar_width/2, val), 
+                        xytext=(0, 3), textcoords="offset points", ha='center', fontsize=8)
+        for i, val in enumerate(y2):
+            ax.annotate(f'{val:,.0f}'.replace(',', ' '), 
+                        xy=(i + bar_width/2, val), 
+                        xytext=(0, 3), textcoords="offset points", ha='center', fontsize=8)
+        ax.legend()
+        ax.yaxis.set_visible(False)
 
-        return fig_to_base64(fig)
+    elif chart_type == 'line':
+        ax.plot(x, y, marker='o', linestyle='-', color='green')
+        for i, val in enumerate(y):
+            ax.annotate(f'{val:,.0f}'.replace(',', ' '), 
+                        (x[i], y[i]), 
+                        textcoords="offset points", xytext=(0, 5), ha='center', fontsize=8)
 
-    except Exception as e:
-        print(f"❌ Erreur lors de la génération du graphique : {e}")
-        return None
+    ax.set_title(title)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    fig.tight_layout()
 
+    buffer = BytesIO()
+    fig.savefig(buffer, format='png')
+    buffer.seek(0)
+    image_png = buffer.getvalue()
+    buffer.close()
+    plt.close(fig)
+    return base64.b64encode(image_png).decode('utf-8')
 
-
-def get_totals(request, selected_campagne=None, selected_region=None, selected_maladie=None, selected_espece=None):
-    filters = Q()
-    
-    if selected_campagne:
-        filters &= Q(campagne=selected_campagne)
-    if selected_region:
-        filters &= Q(region=selected_region)
-    if selected_maladie:
-        filters &= Q(maladie=selected_maladie)
-    if selected_espece:
-        filters &= Q(espece=selected_espece)
-    
-    # Filtrer par departement_id et region_id de la session
-    departement_id = request.session.get('departement_id')
-    region_id = request.session.get('region_id')
-    
-    if departement_id:
-        filters &= Q(departement=departement_id)
-    if region_id:
-        filters &= Q(region=region_id)
-   
-    total_vaccine = ChiffreVaccination.objects.filter(filters).aggregate(Sum('effectif_vacciné'))['effectif_vacciné__sum'] or 0
-    total_marked = ChiffreVaccination.objects.filter(filters).aggregate(Sum('effectif_marqué'))['effectif_marqué__sum'] or 0
-    total_eleveur=ChiffreVaccination.objects.filter(filters).aggregate(Sum('nombre_eleveur'))['nombre_eleveur__sum'] or 0
-    dose_perdu_PPR=ChiffreVaccination.objects.filter(filters).aggregate(Sum('doses_perdus_PPR'))['doses_perdus_PPR__sum'] or 0
-    dose_perdu_PPCB=ChiffreVaccination.objects.filter(filters).aggregate(Sum('doses_perdus_PPCB'))['doses_perdus_PPCB__sum'] or 0
- 
-    return total_vaccine, total_marked,dose_perdu_PPR,total_eleveur,dose_perdu_PPCB
-
-# 📌 **Vue du Tableau de Bord**
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Superviseur de Campagne','Directeur de la Santé Animale')
 def tableau_de_bord(request):
+    campagnes = Campagne.objects.all()
+    maladies = Maladie.objects.all()
+    regions = Region.objects.all()
+    especes = Espece.objects.all()
+
     selected_campagne = request.POST.get('campagne')
     selected_maladie = request.POST.get('maladie')
     selected_region = request.POST.get('region')
     selected_espece = request.POST.get('espece')
-    region_id = request.session.get('region_id')
-    departement_id = request.session.get('departement_id')
 
-    if region_id:
-        selected_region = region_id
+    objectifs = ObjectifVaccination.objects.all()
+    vaccins = ChiffreVaccination.objects.all()
 
-    df_objectifs, df_vaccinations = load_vaccination_data(request,
-        campagne=selected_campagne,
-        region=selected_region,
-        maladie=selected_maladie,
-        espece=selected_espece
-    )
+    if selected_campagne:
+        objectifs = objectifs.filter(campagne_id=selected_campagne)
+        vaccins = vaccins.filter(campagne_id=selected_campagne)
+    if selected_maladie:
+        objectifs = objectifs.filter(maladie_id=selected_maladie)
+        vaccins = vaccins.filter(maladie_id=selected_maladie)
+    if selected_region:
+        objectifs = objectifs.filter(region_id=selected_region)
+        vaccins = vaccins.filter(region_id=selected_region)
+    if selected_espece:
+        objectifs = objectifs.filter(espece_id=selected_espece)
+        vaccins = vaccins.filter(espece_id=selected_espece)
 
-    taux_kbt = taux_rapport_kbt(request,
-        campagne=selected_campagne,
-        region=selected_region,
-        maladie=selected_maladie,
-        espece=selected_espece
-    )
+    total_objectif = objectifs.aggregate(Sum('objectif'))['objectif__sum'] or 0
+    total_eligible = objectifs.aggregate(Sum('effectif_eligible'))['effectif_eligible__sum'] or 0
+    total_vaccine = vaccins.aggregate(Sum('effectif_vacciné'))['effectif_vacciné__sum'] or 0
 
-    syntheseDepartement = generate_synthese(campagne=selected_campagne, maladie=selected_maladie, region=selected_region)
-    data = syntheseDepartement.to_dict(orient='records')
+    taux_realisation = round((total_vaccine / total_objectif) * 100, 2) if total_objectif else 0
+    taux_couverture = round((total_vaccine / total_eligible) * 100, 2) if total_eligible else 0
+    taux_marquage = 0
 
-    for row in data:
-        row["Campagne"] = row.pop("campagne__Campagne", "")
-        row["Maladie"] = row.pop("maladie__Maladie", "")
-        row["Espèce"] = row.pop("espece__Espece", "")
-        row["Région"] = row.pop("region__Nom", "")
-        row["Département"] = row.pop("departement__Nom", "")
-        row["Équipe"] = row.pop("code_equipe", "")
-        row["EffectifVaccine"] = row.pop("effectif_vacciné", 0)
-        row["EffectifMarque"] = row.pop("effectif_marqué", 0)
-        row["Nombreeleveurs"] = row.pop("nombre_eleveur", 0)
-        row["DosesPerduesPPR"] = row.pop("doses_perdus_PPR", 0)
-        row["DosesPerduesPPCB"] = row.pop("doses_perdus_PPCB", 0)
+    if selected_maladie:
+        maladie = Maladie.objects.filter(id=selected_maladie).first()
+        if maladie and maladie.Maladie.upper() == 'PPR':
+            total_marque = vaccins.aggregate(Sum('effectif_marqué'))['effectif_marqué__sum'] or 0
+            taux_marquage = round((total_marque / total_vaccine) * 100, 2) if total_vaccine else 0
 
-    ppr_id = Maladie.objects.filter(Maladie="PPR").values_list('id', flat=True).first()
-    ppcb_id = Maladie.objects.filter(Maladie="PPCB").values_list('id', flat=True).first()
+    # Graphique par région : barres groupées
+    regions_data = list(objectifs.values('region__Nom').annotate(obj=Sum('objectif')).order_by('region__Nom'))
+    vaccins_data = list(vaccins.values('region__Nom').annotate(vac=Sum('effectif_vacciné')))
+    vac_dict = {v['region__Nom']: v['vac'] for v in vaccins_data}
 
-    Taux_realisation_PPR = calculer_taux_realisationDP(ppr_id, region_id=selected_region, campagne=selected_campagne)
-    Taux_realisation_PPCB = calculer_taux_realisationDP(ppcb_id, region_id=selected_region, campagne=selected_campagne)
+    x, y_obj, y_vac = [], [], []
+    for r in regions_data:
+        x.append(r['region__Nom'])
+        y_obj.append(r['obj'])
+        y_vac.append(vac_dict.get(r['region__Nom'], 0))
+
+    graph_region_grouped = generate_graph(x, y_obj, 'Objectifs vs Vaccinés par région', 'Régions', 'Effectifs', chart_type='grouped_bar', y2=y_vac)
+
+    # Graphique mensuel
+    monthly = list(vaccins.annotate(month=F('date_vaccination__month')).values('month').annotate(
+        total=Sum('effectif_vacciné')).order_by('month'))
+    mois = ['Jan', 'Fev', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aout', 'Sept', 'Oct', 'Nov', 'Déc']
+    x_mois = [mois[m['month'] - 1] for m in monthly if m['month']]
+    y_mois = [m['total'] for m in monthly if m['month']]
+    graph_mensuel = generate_graph(x_mois, y_mois, 'Tendance mensuelle des vaccinations', 'Mois', 'Effectifs', chart_type='line')
+
+    # Tableau par département – selon conditions
+    tableau_departements = []
+    if selected_region and selected_maladie:
+        # Afficher uniquement les chiffres de vaccination
+        vac_dep = list(vaccins.values('departement__Nom').annotate(vac=Sum('effectif_vacciné')))
+        for v in vac_dep:
+            tableau_departements.append({
+                'departement': v['departement__Nom'],
+                'vaccines': v['vac'],
+                'objectif': None,
+                'taux': None,
+            })
+    elif selected_region:
+        # Objectif + vaccination
+        obj_dep = list(objectifs.values('departement__Nom').annotate(obj=Sum('objectif')))
+        vac_dep = list(vaccins.values('departement__Nom').annotate(vac=Sum('effectif_vacciné')))
+        vac_dep_dict = {v['departement__Nom']: v['vac'] for v in vac_dep}
+        for item in obj_dep:
+            dep = item['departement__Nom']
+            obj = item['obj']
+            vac = vac_dep_dict.get(dep, 0)
+            taux = round((vac / obj) * 100, 2) if obj else 0
+            tableau_departements.append({
+                'departement': dep,
+                'objectif': obj,
+                'vaccines': vac,
+                'taux': taux,
+            })
 
     context = {
+        'campagnes': campagnes,
+        'maladies': maladies,
+        'regions': regions,
+        'especes': especes,
         'selected_campagne': selected_campagne,
         'selected_maladie': selected_maladie,
         'selected_region': selected_region,
         'selected_espece': selected_espece,
-        'syntheseDepartement': data,
-        'Taux_realisation_PPR': Taux_realisation_PPR,
-        'Taux_realisation_PPCB': Taux_realisation_PPCB,
-        'campagnes': Campagne.objects.all(),
-        'maladies': Maladie.objects.filter(id__in=ChiffreVaccination.objects.values('maladie')).distinct(),
-        'especes': Espece.objects.filter(id__in=ChiffreVaccination.objects.values('espece')).distinct(),
-        'regions': Region.objects.filter(id=region_id) if region_id else Region.objects.all(),
-        'nomcampagne': Campagne.objects.filter(id=selected_campagne or None).values('Campagne','type_campagne').first(),
-        'nomregion': Region.objects.filter(id=selected_region or None).values('Nom').first(),
-        'nommaladie': Maladie.objects.filter(id=selected_maladie or None).values('Maladie').first(),
-        'nomespece': Espece.objects.filter(id=selected_espece or None).values('Espece').first(),
-        'departement_nom': Departement.objects.filter(id=departement_id or None).values('Nom').first(),
-        'taux_kbt': taux_kbt,
+        'taux_realisation': taux_realisation,
+        'taux_couverture': taux_couverture,
+        'taux_marquage': taux_marquage,
+        'total_objectif': total_objectif,
+        'total_vaccine': total_vaccine,
+        'total_eligible': total_eligible,
+        'graph_region_grouped': graph_region_grouped,
+        'graph_mensuel': graph_mensuel,
+        'tableau_departements': tableau_departements,
     }
 
-    if not df_vaccinations.empty:
-        total_vaccine, total_marked, dose_perdu_PPR, total_eleveur, dose_perdu_PPCB = get_totals(request, selected_campagne or None, selected_region or None, selected_maladie or None, selected_espece or None)
-        marking_rate = (total_marked / total_vaccine * 100) if total_vaccine > 0 else 0
-
-        total_eligible = df_objectifs['effectif_eligible'].sum() if not df_objectifs.empty else 0
-        taux_couverture = (total_vaccine / total_eligible * 100) if total_eligible > 0 else 0
-
-        ecart_vaccination = total_eligible - total_vaccine
-
-       # df_tendance_historique = generate_tendance_par_annee(selected_maladie, selected_espece, selected_region)
-
-        context.update({
-            'graph_tendance_mensuelle': get_tendance_mensuelle(df_vaccinations),
-            'graph_vaccination_par_region': get_vaccination_par_region(df_vaccinations),
-            'graph_repartition_espece': get_repartition_espece(df_vaccinations),
-            'total_vaccine': total_vaccine or 0,
-            'total_marked': total_marked or 0,
-            'marking_rate': marking_rate or 0,
-            'dose_perdu_PPR': dose_perdu_PPR or 0,
-            'dose_perdu_PPCB': dose_perdu_PPCB or 0,
-            'total_eleveur': total_eleveur or 0,
-            'taux_couverture': taux_couverture or 0,
-            'ecart_vaccination': ecart_vaccination,
-            'graph_performance_campagne': get_performance_region(selected_maladie, selected_campagne),
-              })
-
-        df_synthese = generate_synthese(selected_campagne, selected_maladie, selected_espece)
-        context['table_synthese'] = df_synthese.to_dict(orient='records')
-
     return render(request, 'chiffreVaccination/vaccination_dashboard.html', context)
-
 
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Superviseur de Campagne','Directeur de la Santé Animale')
 def vaccination_export(request):
+    from openpyxl import Workbook
     if request.method == "POST":
         campagne_id = request.POST.get("campagne")
         region_id = request.POST.get("region")
-
-        session_departement_id = request.session.get("departement_id")
         session_region_id = request.session.get("region_id")
+        session_departement_id = request.session.get("departement_id")
 
         queryset = ChiffreVaccination.objects.select_related(
             "campagne", "maladie", "espece", "region", "departement", "commune", "user"
         )
 
+        # Application des filtres
         filters = {}
         if campagne_id:
             filters["campagne_id"] = campagne_id
@@ -568,6 +324,7 @@ def vaccination_export(request):
 
         queryset = queryset.filter(**filters)
 
+        # Données à exporter
         data = queryset.values_list(
             "id",
             "user__username",
@@ -577,31 +334,24 @@ def vaccination_export(request):
             "espece__Espece",
             "effectif_vacciné",
             "effectif_marqué",
-            "nombre_eleveur",
-            "doses_perdus_PPR",
-            "doses_perdus_PPCB",
-            "code_equipe",
-            "type_equipe",
             "region__Nom",
             "departement__Nom",
             "commune__Nom",
             "chiffre_kbt",
             "idkobo",
             "created_date",
-            "updated_date",
-            "deleted_date",
+            "updated_date"
         )
 
-        wb = openpyxl.Workbook()
+        # Création du fichier Excel
+        wb = Workbook()
         ws = wb.active
         ws.title = "Vaccination Data"
 
         headers = [
             "ID", "Utilisateur", "Campagne", "Date de Vaccination", "Maladie", "Espèce",
-            "Effectif Vacciné", "Effectif Marqué", "Nombre d'Éleveurs",
-            "Doses perdues PPR", "Doses perdues PPCB", "Code Équipe", "Type d'Équipe",
-            "Région", "Département", "Commune", "Chiffre KBT", "ID Kobo",
-            "Date de Création", "Date de Mise à Jour", "Date de Suppression"
+            "Effectif Vacciné", "Effectif Marqué", "Région", "Département", "Commune",
+            "Chiffre KBT", "ID Kobo", "Date de Création", "Date de Mise à Jour"
         ]
         ws.append(headers)
 
@@ -609,14 +359,11 @@ def vaccination_export(request):
             ws.append([
                 row[0], row[1] or "", row[2] or "",
                 row[3].strftime("%Y-%m-%d") if row[3] else "",
-                row[4] or "", row[5] or "", row[6], row[7], row[8],
-                row[9], row[10], row[11] or "", 
-                "Publique" if row[12] == "publique" else "Privée",
-                row[13] or "", row[14] or "", row[15] or "",
-                "Oui" if row[16] else "Non", row[17] or "",
-                row[18].strftime("%Y-%m-%d %H:%M:%S") if row[18] else "",
-                row[19].strftime("%Y-%m-%d %H:%M:%S") if row[19] else "",
-                row[20].strftime("%Y-%m-%d %H:%M:%S") if row[20] else "",
+                row[4] or "", row[5] or "", row[6] or 0, row[7] or 0,
+                row[8] or "", row[9] or "", row[10] or "",
+                row[11] or "", row[12] or "",
+                row[13].strftime("%Y-%m-%d %H:%M:%S") if row[13] else "",
+                row[14].strftime("%Y-%m-%d %H:%M:%S") if row[14] else ""
             ])
 
         response = HttpResponse(
@@ -626,500 +373,16 @@ def vaccination_export(request):
         wb.save(response)
         return response
 
+    # Méthode GET : affichage du formulaire de filtre
     else:
         session_region_id = request.session.get("region_id")
         context = {
-            'campagnes': Campagne.objects.only("id", "Campagne"),
-            'regions': Region.objects.filter(id=session_region_id).only("id", "Nom") if session_region_id else Region.objects.only("id", "Nom"),
-            'campagne_id': request.POST.get("campagne"),
-            'region_id': request.POST.get("region"),
+            "campagnes": Campagne.objects.only("id", "Campagne"),
+            "regions": Region.objects.filter(id=session_region_id).only("id", "Nom") if session_region_id else Region.objects.only("id", "Nom"),
+            "campagne_id": request.POST.get("campagne"),
+            "region_id": request.POST.get("region"),
         }
-        return render(request, 'chiffreVaccination/export_excel_vaccination.html', context)
+        return render(request, "chiffreVaccination/export_excel_vaccination.html", context)
 
 
 
-
-
-
-###############################Fake data objectif et chiffre#########################""
-
-# Fonction pour générer des objectifs de vaccination fictifs
-def create_fictitious_objectifs_vaccination(n=200):
-    campagne = Campagne.objects.get(id=1)
-    maladies = Maladie.objects.all()
-    
-    for _ in range(n):
-        maladie = random.choice(maladies)
-        especes = maladie.Espece.all()  # Sélection des espèces associées à la maladie
-        if not especes:
-            continue
-        espece = random.choice(especes)
-        region = random.choice(Region.objects.all())
-        departements = Departement.objects.filter(Region=region)
-        if not departements:
-            continue
-        departement = random.choice(departements)
-        communes = Commune.objects.filter(DepartementID=departement)
-        if not communes:
-            continue
-        commune = random.choice(communes)
-        
-        effectif_eligible = random.randint(5000, 200000)
-        objectif = random.randint(1000, effectif_eligible)
-
-        ObjectifVaccination.objects.create(
-            campagne=campagne,
-            effectif_eligible=effectif_eligible,
-            objectif=objectif,
-            espece=espece,
-            maladie=maladie,
-            region=region,
-            departement=departement,
-            commune=commune,
-            user=None
-        )
-        print(f"Objectif de vaccination ajouté: {espece} contre {maladie} pour {objectif} individus.")
-
-# Fonction pour générer des chiffres de vaccination fictifs
-def create_fictitious_chiffres_vaccination(n=200):
-    campagne = Campagne.objects.get(id=1)
-    maladies = Maladie.objects.all()
-    
-    for _ in range(n):
-        maladie = random.choice(maladies)
-        especes = maladie.Espece.all()  # Sélection des espèces associées à la maladie
-        if not especes:
-            continue
-        espece = random.choice(especes)
-        region = random.choice(Region.objects.all())
-        departements = Departement.objects.filter(Region=region)
-        if not departements:
-            continue
-        departement = random.choice(departements)
-        communes = Commune.objects.filter(DepartementID=departement)
-        if not communes:
-            continue
-        commune = random.choice(communes)
-        
-        date_vaccination = timezone.now() - timedelta(days=random.randint(0, 365))
-        effectif_vacciné = random.randint(1000, 200000)
-        effectif_marqué = random.randint(0, effectif_vacciné)
-
-        ChiffreVaccination.objects.create(
-            campagne=campagne,
-            date_vaccination=date_vaccination,
-            maladie=maladie,
-            espece=espece,
-            effectif_vacciné=effectif_vacciné,
-            effectif_marqué=effectif_marqué,
-            region=region,
-            departement=departement,
-            commune=commune,
-            user=None,
-        )
-        print(f"Chiffre de vaccination ajouté: {effectif_vacciné} vaccinés pour {maladie} le {date_vaccination.strftime('%Y-%m-%d')}.")
-
-
-
-############################inserer des données de kobo########################################
-def get_kobo_credentials(user):
-    """Récupère les URLs et tokens pour tous les formulaires KoboToolbox d'un utilisateur donné."""
-    try:
-        config = KoboToolboxConfig.objects.get(user=user)
-        return {
-            "kobo_url": config.kobo_url,  # URL de base Kobo
-            "forms": {
-                "vaccination": {
-                    "api_url": f"{config.kobo_url}/assets/{config.uid_form_vaccination}/submissions/?format=json",
-                    "token": config.token_form_vaccination,
-                },
-                "surveillance": {
-                    "api_url": f"{config.kobo_url}/assets/{config.uid_form_surveillance}/submissions/?format=json",
-                    "token": config.token_form_surveillance,
-                },
-                "mobilite": {
-                    "api_url": f"{config.kobo_url}/assets/{config.uid_form_mobilite}/submissions/?format=json",
-                    "token": config.token_form_mobilite,
-                },
-                "infrastructure": {
-                    "api_url": f"{config.kobo_url}/assets/{config.uid_form_infrastructure}/submissions/?format=json",
-                    "token": config.token_form_infrastructure,
-                },
-                 "objectif": {
-                    "api_url": f"{config.kobo_url}/assets/{config.uid_form_objectif_vaccination}/submissions/?format=json",
-                    "token": config.token_form_objectif_vaccination,
-                },
-            }
-        }
-    except KoboToolboxConfig.DoesNotExist:
-        return None
-
-
-
-
-#####################vaccination###################################### 
-def fetch_data_from_kobo(request):
-    # Exemple d'utilisation
-    KOBO_API_URL=None
-    KOBO_TOKEN=None
-    user = user = request.user
-    credentials = get_kobo_credentials(user)
-    print('credentials:::::::')
-    print(user)
-    if credentials:
-        KOBO_API_URL = credentials["forms"]["vaccination"]["api_url"]
-        KOBO_TOKEN = credentials["forms"]["vaccination"]["token"]
-    headers = {"Authorization": f"Token {KOBO_TOKEN}"}
-    messages = []
-
-    try:
-        response = requests.get(KOBO_API_URL, headers=headers, verify=False, timeout=60)
-        response.raise_for_status()  # Lève une exception pour les erreurs HTTP
-        messages.append("✅ Données récupérées avec succès.")
-        return response.json(), messages  # Retourne les données et les messages
-    
-    except requests.ConnectionError:
-        messages.append("🚨 Erreur : Le serveur Kobo est inaccessible. Vérifiez votre connexion réseau.")
-        return None, messages
-    
-    except requests.Timeout:
-        messages.append("⏳ Erreur : La requête a expiré. Le serveur Kobo met trop de temps à répondre.")
-        return None, messages
-
-    except requests.HTTPError as e:
-        messages.append(f"❌ Erreur HTTP {response.status_code} : {e}")
-        return None, messages
-
-    except Exception as e:
-        messages.append(f"⚠️ Erreur inconnue : {e}")
-        return None, messages
-
-def get_or_create_campagne(date_vaccination):
-    year = date_vaccination.year
-    if date_vaccination.month >= 12:
-        campagne_name = f"{year}-{year + 1}"
-    else:
-        campagne_name = f"{year - 1}-{year}"
-
-    campagne, created = Campagne.objects.get_or_create(Campagne=campagne_name)
-    return campagne
-
-
-# Dictionnaire de correspondance des noms de maladies
-MALADIE_MAPPING = {
-    "ppr": "PPR",
-    "ppcb": "PPCB",
-    "dncb": "DNCB",
-    "newcastle": "NEWCASTLE",
-    "peste_equine": "PESTE EQUINE",
-    "botulisme": "BOTULISME",
-    "charbon_bacterien": "CHARBON BACTERIEN",
-    "charbon symtomatique": "CHARBON SYMPTOMATIQUE",
-    "clavelee": "CLAVELEE",
-    "entérotoxémie": "ENTEROTOXEMIE",
-    "fievre_apteuse": "FIEVRE APTEUSE",
-    "fvr": "FVR",
-    "pasteurellose bovine": "PASTEURELLOSE BOVINE",
-    "pasteurellose des petits ruminants": "PASTEURELLOSE DES PETITS RUMINANTS",
-    "rage": "RAGE",
-    "trypanosomose": "TRYPANOSOMOSE",
-    "pasteurellose_porcine": "PASTEURELLOSE PORCINE",
-    "gumboro": "GUMBORO"
-}
-
-
-import unicodedata
-from datetime import datetime
-from django.db import transaction
-from .models import ChiffreVaccination, Campagne, Region, Departement, Commune, Maladie, Espece
-from django.utils.dateparse import parse_date
-
-def normalize_text(text):
-    text = unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode("utf-8")
-    return text.lower().strip().replace(" ", "_")
-
-def format_maladie(nom):
-    if not nom:
-        return "Inconnue"
-    if nom in MALADIE_MAPPING:
-        return MALADIE_MAPPING[nom]
-    return nom.upper()
-
-def format_espece(nom):
-    nom = nom.strip().lower()
-    return nom.capitalize() + "s" if not nom.endswith("s") else nom.capitalize()
-
-region_mapping = {
-    "DAKAR": "DAKAR", "DIOURBEL": "DIOURBEL", "FATICK": "FATICK", "KAFFRINE": "KAFFRINE", "KAOLACK": "KAOLACK",
-    "KEDOUGOU": "KEDOUGOU", "KOLDA": "KOLDA", "LOUGA": "LOUGA", "MATAM": "MATAM", "SEDHIOU": "SEDHIOU",
-    "SAINTLOUIS": "SAINT LOUIS", "SAINT-LOUIS": "SAINT LOUIS","TAMBACOUNDA": "TAMBACOUNDA", "THIES": "THIES", "ZIGUINCHOR": "ZIGUINCHOR",
-
-}
-
-MALADIE_TO_ESPECE = {
-    "PPR": "Caprins", 
-    "PPCB": "Bovins",
-    "DNCB": "Bovins",
-    "NEWCASTLE": "Volailles",
-    "GUMBORO": "Volailles",
-    "CLAVELEE": "Ovins",
-    "FVR": "Bovins",
-    "AUTRE": "Divers",
-    "PESTE EQUINE": "Équidés",
-    "BOTULISME": "Bovins",
-    "CHARBON BACTERIEN": "Bovins",
-    "CHARBON SYMPTOMATIQUE": "Bovins",
-    "ENTEROTOXEMIE": "Ovins",
-    "FIEVRE APTEUSE": "Bovins",
-    "PASTEURELLOSE BOVINE": "Bovins",
-    "PASTEURELLOSE DES PETITS RUMINANTS": "Caprins",
-    "RAGE": "Chiens",
-    "TRYPANOSOMOSE": "Bovins",
-    "PASTEURELLOSE PORCINE": "Porcins"
-}
-
-
-def inserer_donnees_vaccination(data_list):
-    messages = []
-
-   
-    if not data_list:
-        messages.append("⛔ Serveur inaccessible, aucune donnée récupérée. L'insertion est annulée.")
-        return messages
-
-    chiffres_vaccination = []
-
-    for data in data_list:
-        try:
-            idkobo = str(data.get("_id", ""))
-
-            submission_time = data.get("_submission_time", "")
-            if submission_time:
-                date_obj = datetime.strptime(submission_time, "%Y-%m-%dT%H:%M:%S")
-                date_vaccination = parse_date(date_obj.strftime("%Y-%m-%d"))
-            else:
-                date_vaccination = None
-
-            if ChiffreVaccination.objects.filter(idkobo=idkobo).exists():
-                continue
-
-            campagne_nom = data.get("Campagne")
-            if campagne_nom:
-                campagne_nom = campagne_nom.replace("_", "-")
-                campagne, _ = Campagne.objects.get_or_create(Campagne=campagne_nom)
-            else:
-                campagne = get_or_create_campagne(date_vaccination)
-
-            nom_region = data.get("Grp4/region", "").strip().upper()
-            if not nom_region or nom_region=="":
-                continue
-            nom_region = region_mapping.get(nom_region, nom_region)
-            region, _ = Region.objects.get_or_create(Nom=nom_region)
-
-            nom_departement = data.get("Grp4/departement", "").strip().upper()
-            if not nom_departement:
-                continue
-            departement, _ = Departement.objects.get_or_create(Nom=nom_departement, Region=region)
-
-            code_equipe = "auto_kobo"
-
-            for vaccination in data.get("Grp5", []):
-                try:
-                    nom_commune = vaccination.get("Grp5/commune", "Inconnue").strip().upper()
-                    commune, _ = Commune.objects.get_or_create(Nom=nom_commune, DepartementID=departement)
-
-                    if data.get("Type_de_campagne") == "masse":
-                        maladie_nom = MALADIE_MAPPING.get(vaccination.get("Grp5/maladie_masse", "Inconnue"))
-                        effectif_vaccine = int(vaccination.get("Grp5/vaccine_public", 0)) + int(vaccination.get("Grp5/vaccine_prive", 0))
-                        effectif_marque = int(vaccination.get("Grp5/marque_public", 0)) + int(vaccination.get("Grp5/marque_prive", 0))
-                        type_equipe = "publique" if int(vaccination.get("Grp5/vaccine_prive", 0)) == 0 else "privee"
-                    else:
-                        maladie_nom = format_maladie(vaccination.get("Grp5/maladie_ciblee", "Inconnue"))
-                        effectif_vaccine = int(vaccination.get("Grp5/nbr_animaux_vaccines", 0))
-                        effectif_marque = 0
-                        type_equipe = "publique"
-
-                    maladie, _ = Maladie.objects.get_or_create(Maladie=maladie_nom)
-                    espece_nom = MALADIE_TO_ESPECE.get(maladie_nom, "Inconnue")
-                    espece, _ = Espece.objects.get_or_create(Espece=espece_nom.upper())
-
-                    if not maladie.Espece.filter(id=espece.id).exists():
-                        maladie.Espece.add(espece)
-
-                    chiffre_vaccination = ChiffreVaccination(
-                        date_vaccination=date_vaccination,
-                        campagne=campagne,
-                        maladie=maladie,
-                        espece=espece,
-                        effectif_vacciné=effectif_vaccine,
-                        effectif_marqué=effectif_marque,
-                        nombre_eleveur=0,
-                        doses_perdus_PPR=0,
-                        doses_perdus_PPCB=0,
-                        code_equipe=code_equipe,
-                        type_equipe=type_equipe,
-                        region=region,
-                        departement=departement,
-                        commune=commune,
-                        idkobo=idkobo,
-                        chiffre_kbt=True
-                    )
-
-                    chiffres_vaccination.append(chiffre_vaccination)
-
-                except Exception as ve:
-                    messages.append(f"⚠️ Erreur dans Grp5 (idkobo={idkobo}) : {ve}")
-                    continue
-
-        except Exception as e:
-            messages.append(f"❌ Erreur générale (idkobo={idkobo}) : {e}")
-            continue
-
-    try:
-        with transaction.atomic():
-            ChiffreVaccination.objects.bulk_create(chiffres_vaccination, batch_size=1000)
-        messages.append(f"✅ {len(chiffres_vaccination)} enregistrements insérés avec succès.")
-    except Exception as e:
-        messages.append(f"❌ Erreur à l'insertion en base : {e}")
-
-    return messages
-
-
-
-#####################################"objectif de vaccination"########################
-
-def fetch_data_from_kobo_objectif(request):
-    KOBO_API_URL, KOBO_TOKEN = None, None
-    user = request.user
-    credentials = get_kobo_credentials(user)
-
-    if credentials:
-        KOBO_API_URL = credentials["forms"]["objectif"]["api_url"]
-        KOBO_TOKEN = credentials["forms"]["objectif"]["token"]
-    
-    headers = {"Authorization": f"Token {KOBO_TOKEN}"}
-    messages = []
-
-    try:
-        response = requests.get(KOBO_API_URL, headers=headers, verify=False, timeout=60)
-        response.raise_for_status()
-        messages.append("✅ Données récupérées avec succès.")
-        return response.json(), messages
-    
-    except requests.ConnectionError:
-        messages.append("🚨 Erreur : Le serveur Kobo est inaccessible. Vérifiez votre connexion réseau.")
-    except requests.Timeout:
-        messages.append("⏳ Erreur : La requête a expiré. Le serveur Kobo met trop de temps à répondre.")
-    except requests.HTTPError as e:
-        messages.append(f"❌ Erreur HTTP {response.status_code} : {e}")
-    except Exception as e:
-        messages.append(f"⚠️ Erreur inconnue : {e}")
-
-    return None, messages
-
-from django.db import transaction
-def inserer_donnees_kobo_objectif(kobo_data):
-    if isinstance(kobo_data, tuple):
-        kobo_data = kobo_data[0]  # Extraire uniquement les données
-
-    if not isinstance(kobo_data, list):
-        print("❌ Erreur : kobo_data doit être une liste de dictionnaires !")
-        return
-
-    maladie_espece_map = {
-        "PPR": ["Caprines"],
-        "PPCB": ["Bovines"]
-    }
-
-    region_mapping = {
-        "OUADDAÏ": "Ouaddai", "OUADDAI": "Ouaddai", "ouaddai": "Ouaddai", "ouaddaï": "Ouaddai",
-        "BATHA": "Batha", "batha": "Batha",
-        "MOYEN-CHARI": "Moyen-Chari", "moyen-chari": "Moyen-Chari",
-        "LOGONE-ORIENTAL": "Logone-Oriental", "logone-oriental": "Logone-Oriental", "LOGONE ORIENTAL": "Logone-Oriental",
-        "KANEM": "Kanem", "kanem": "Kanem",
-        "BORKOU": "Borkou", "borkou": "Borkou",
-        "CHARI-BAGUIRMI": "Chari-Baguirmi", "CHARI BAGUIRMI": "Chari-Baguirmi", "chari-baguirmi": "Chari-Baguirmi",
-        "LOGONE-OCCIDENTAL": "Logone-Occidental", "LOGONE OCCIDENTAL": "Logone-Occidental", "logone-occidental": "Logone-Occidental",
-        "TANDJILE": "Tandjile", "tandjile": "Tandjile",
-        "TIBESTI": "Tibesti", "tibesti": "Tibesti",
-        "LAC": "Lac", "lac": "Lac",
-        "SILA": "Sila", "sila": "Sila",
-        "MAYO-KEBBI-EST": "Mayo-Kebbi-Est", "MAYO KEBBI EST": "Mayo-Kebbi-Est", "mayo-kebbi-est": "Mayo-Kebbi-Est", "MAYO-KEBBI EST": "Mayo-Kebbi-Est",
-        "MAYO-KEBBI-OUEST": "Mayo-Kebbi-Ouest", "MAYO KEBBI OUEST": "Mayo-Kebbi-Ouest", "mayo-kebbi-ouest": "Mayo-Kebbi-Ouest",
-        "SALAMAT": "Salamat", "salamat": "Salamat",
-        "WADI-FIRA": "Wadi-Fira", "wadi-fira": "Wadi-Fira",
-        "ENNEDI-OUEST": "Ennedi-Ouest", "ENNEDI OUEST": "Ennedi-Ouest", "ennedi-ouest": "Ennedi-Ouest",
-        "ENNEDI-EST": "Ennedi-Est", "ENNEDI EST": "Ennedi-Est", "ennedi-est": "Ennedi-Est",
-        "GUERA": "Guera", "guera": "Guera",
-        "HADJER-LAMIS": "Hadjer-Lamis", "HADJER LAMIS": "Hadjer-Lamis", "hadjer-lamis": "Hadjer-Lamis",
-        "MANDOUL": "Mandoul", "mandoul": "Mandoul",
-        "N'DJAMENA": "N'Djamena", "n'djamena": "N'Djamena",
-        "BARH-EL-GAZAL": "Bahr-El-Gazal", "BARH EL GAZEL": "Bahr-El-Gazal", "barh-el-gazal": "Bahr-El-Gazal"
-    }
-
-    with transaction.atomic():
-        campagnes_existantes = {c.Campagne: c for c in Campagne.objects.all()}
-        regions_existantes = {r.Nom: r for r in Region.objects.all()}
-        especes_existantes = {e.Espece: e for e in Espece.objects.all()}
-        maladies_existantes = {m.Maladie: m for m in Maladie.objects.all()}
-
-        for entry in kobo_data:
-            if not isinstance(entry, dict):
-                print("⚠️ Entrée ignorée car ce n'est pas un dictionnaire :", entry)
-                continue  
-
-            try:
-                annee = entry.get("Vaccins/Annee")
-                province = entry.get("Vaccins/Province", "").strip()
-                province_upper = province.upper()
-                region_nom = region_mapping.get(province_upper, province.title())
-
-                if not annee or not region_nom:
-                    print("⚠️ Données incomplètes, entrée ignorée :", entry)
-                    continue  
-
-                annee = str(annee).strip()
-                campagne_nom = f"{int(annee)-1}-{annee}"
-                campagne = campagnes_existantes.get(campagne_nom) or Campagne.objects.create(Campagne=campagne_nom)
-                campagnes_existantes[campagne_nom] = campagne
-
-                region = regions_existantes.get(region_nom) or Region.objects.create(Nom=region_nom)
-                regions_existantes[region_nom] = region
-
-                for maladie_nom, especes in maladie_espece_map.items():
-                    maladie = maladies_existantes.get(maladie_nom) or Maladie.objects.create(Maladie=maladie_nom)
-                    maladies_existantes[maladie_nom] = maladie
-
-                    for espece_nom in especes:
-                        espece = especes_existantes.get(espece_nom) or Espece.objects.create(Espece=espece_nom)
-                        especes_existantes[espece_nom] = espece
-
-                        dose_key = f"Vaccins/Doses_{maladie_nom}"
-                        objectif = int(entry.get(dose_key, "0") or 0)
-
-                        if objectif > 0:
-                            obj_vacc, created = ObjectifVaccination.objects.get_or_create(
-                                campagne=campagne,
-                                espece=espece,
-                                maladie=maladie,
-                                region=region,
-                                defaults={"effectif_eligible": objectif, "objectif": objectif}
-                            )
-
-                            if not created:
-                                print(f"⚠️ Enregistrement déjà existant pour {maladie_nom} - {espece_nom} en {campagne_nom} ({region_nom})")
-
-            except Exception as e:
-                print(f"❌ Erreur lors de l'insertion des données : {e}")
-
-    print("✅ Données insérées avec succès (sans doublons) !")
-
-# Exécution complète
-def traiter_donnees_kobo(request):
-    data_objectif, messages = fetch_data_from_kobo_objectif(request)
-
-    for msg in messages:
-        print(msg)  # Afficher les messages de récupération
-
-    if data_objectif:
-        inserer_donnees_kobo_objectif(data_objectif)

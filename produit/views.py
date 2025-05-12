@@ -130,19 +130,21 @@ def produitVet_detail(request, pk):
 @login_required
 @group_required('Administrateur Système','Gestionnaire des Médicaments','Directeur de la Santé Animale')
 def produitVet_create(request):
-    
     if request.method == "POST":
         form = ProduitForm(request.POST)
         if form.is_valid():
-            sauvegarde = form.save(commit=False)
-            sauvegarde.user = request.user
-            sauvegarde.save()
-        
-            messages.success(request, "Enregistrement créé avec succès.")
+            produit = form.save(commit=False)
+            produit.user = request.user
+            produit.save()
+            messages.success(request, "✅ Produit enregistré avec succès.")
             return redirect('produitVet_list')
         else:
-            messages.error(request, "Erreur lors de la création de l'enregistrement. Veuillez vérifier les champs.")     
-    return render(request, 'produit/produit_form.html',{'form':ProduitForm()})
+            print("🛑 Erreurs du formulaire :", form.errors)  # ← Voir les vraies erreurs
+            messages.error(request, "❌ Erreur : formulaire invalide.")
+    else:
+        form = ProduitForm()
+
+    return render(request, 'produit/produit_form.html', {'form': form})
 
 @login_required
 @group_required('Administrateur Système','Gestionnaire des Médicaments','Directeur de la Santé Animale')
@@ -183,13 +185,19 @@ def export_produitsVet_excel(request):
     sheet.title = 'Produits'
 
     # Écrire les en-têtes de colonne
-    headers = ['Nom du Produit', 'Classe Thérapeutique', 'Familles Antibiotiques', 'Forme Pharmaceutique', 'Substances Actives', 'Numéro Autorisation AMM', 'Date de Délivrance AMM', 'Numéro Décision AMM', 'Status AMM']
+    headers = ['Type du produit','Nom du Produit', 'Classe Thérapeutique', 'Familles Antibiotiques', 'Forme Pharmaceutique', 'Substances Actives', 'Numéro Autorisation AMM', 'Date de Délivrance AMM', 'Numéro Décision AMM', 'Status AMM']
     sheet.append(headers)
 
     # Récupérer les produits et écrire les lignes dans le fichier Excel
     produits = Produit.objects.all()
     for produit in produits:
+        if produit.type_produit!='MEDICAMENT':
+            AMM=None
+        else:
+            AMM=produit.status_AMM
+
         sheet.append([
+            produit.type_produit,
             produit.nom_du_produit,
             produit.classe_therapeutique,
             produit.familles_antibiotiques,
@@ -198,7 +206,8 @@ def export_produitsVet_excel(request):
             produit.numero_autorisation_AMM,
             produit.date_delivrance_AMM.strftime('%d/%m/%Y') if produit.date_delivrance_AMM else '',
             produit.numero_decision_AMM,
-            produit.status_AMM
+            AMM
+            
         ])
 
     # Créer la réponse HTTP avec le type de contenu Excel
@@ -214,6 +223,7 @@ def get_produit_details(request, produit_id):
     produit = get_object_or_404(Produit, id=produit_id)
     data = {
         'nom_du_produit': produit.nom_du_produit,
+        'type_produit': produit.type_produit,
         'classe_therapeutique': produit.classe_therapeutique,
         'familles_antibiotiques': produit.familles_antibiotiques,
         'forme_pharmaceutique': produit.forme_pharmaceutique,
@@ -311,222 +321,157 @@ def add_structure_export(request):
 
 
 #######################################Fonctions dashborad################
-def generate_graph_image(fig):
-    buffer = io.BytesIO()
-    fig.savefig(buffer, format='png')
-    buffer.seek(0)
-    image_png = buffer.getvalue()
-    buffer.close()
-    return base64.b64encode(image_png).decode('utf-8')
-
-def create_trend_line(labels, values, title, xlabel, ylabel, color):
-    x = np.arange(len(labels))
-    y = np.array(values)
-
-    if len(labels) > 3:
-        spline = make_interp_spline(x, y, k=3, bc_type='clamped')
-        x_smooth = np.linspace(x.min(), x.max(), 500)
-        y_smooth = spline(x_smooth)
-    else:
-        x_smooth, y_smooth = x, y
-
-    fig, ax = plt.subplots(figsize=(10, 6))
-    ax.plot(x_smooth, y_smooth, color=color, label="Tendance")
-    ax.scatter(x, y, color=color, zorder=5)
-    ax.set_xlabel(xlabel)
-    ax.set_title(title)
-    ax.legend()
-    plt.xticks(x, labels, rotation=10, ha="right")
-    ax.yaxis.set_visible(False)  # Supprimer l'axe Y
-    
-    # Ajouter les étiquettes de données
-    for i, txt in enumerate(values):
-        ax.annotate(f'{txt}', (x[i], y[i]), textcoords="offset points", xytext=(1,-12), ha='center')
-    
-    plt.tight_layout()
-    return generate_graph_image(fig)
-
-# Fonction pour convertir un graphique en image base64
 @login_required
 @group_required('Administrateur Système','Gestionnaire des Médicaments','Directeur de la Santé Animale')
 def dashboard_produit(request):
-    # 📌 **1. Extraction des années disponibles**
-    annees_dotation = Enregistrement.objects.annotate(annee=ExtractYear('date_dotation')).values_list('annee', flat=True).distinct()
-    annees_importation = Enregistrement.objects.annotate(annee=ExtractYear('date_importation')).values_list('annee', flat=True).distinct()
-    annees_exportation = Enregistrement.objects.annotate(annee=ExtractYear('date_exportation')).values_list('annee', flat=True).distinct()
-    annees_fabrication = Enregistrement.objects.annotate(annee=ExtractYear('date_de_fabrication')).values_list('annee', flat=True).distinct()
-    
-    # Filtrer les valeurs None
-    annees_dotation = [annee for annee in annees_dotation if annee is not None]
-    annees_importation = [annee for annee in annees_importation if annee is not None]
-    annees_exportation = [annee for annee in annees_exportation if annee is not None]
-    annees_fabrication = [annee for annee in annees_fabrication if annee is not None]
+    from django.db.models.functions import TruncMonth
+    import pandas as pd
+    annee = request.POST.get('annee')
+    type_op = request.POST.get('type_op')
+    structure_id = request.POST.get('structure')
+    type_produit = request.POST.get('type_produit')
 
-    # Fusionner toutes les années et les trier
-    annees = sorted(set(annees_dotation) | set(annees_importation) | set(annees_exportation) | set(annees_fabrication))
+    structures = Structure.objects.all()
+    enregistrements = Enregistrement.objects.all()
 
-    # 📌 **2. Appliquer les filtres si une année est sélectionnée**
-    selected_year = request.POST.get('annee')
-    selected_operation = request.POST.get('operation')
-    filters = Q()
+    if annee:
+        enregistrements = enregistrements.filter(date_importation__year=annee)
+    if type_op:
+        enregistrements = enregistrements.filter(type_enregistrement=type_op)
+    if structure_id:
+        enregistrements = enregistrements.filter(structure_importatrice_id=structure_id)
+    if type_produit:
+        enregistrements = enregistrements.filter(produit__type_produit=type_produit)
 
-    if selected_year:
-        filters |= Q(date_dotation__year=selected_year)
-        filters |= Q(date_importation__year=selected_year)
-        filters |= Q(date_exportation__year=selected_year)
-        filters |= Q(date_de_fabrication__year=selected_year)
-       
+    total_produits = Produit.objects.count()
+    total_operations = enregistrements.count()
+    produits_medicament = Produit.objects.filter(type_produit='MEDICAMENT')
+    produits_avec_amm = produits_medicament.exclude(numero_autorisation_AMM__isnull=True).exclude(numero_autorisation_AMM__exact='')
+    taux_amm = round(produits_avec_amm.count() / produits_medicament.count() * 100, 2) if produits_medicament.exists() else 0
+    valeur_totale_operations = enregistrements.aggregate(total=Sum('valeur_financiere'))['total'] or 0
 
-        
-    if selected_operation:
-        filters &= Q(type_enregistrement=selected_operation)
-
-    # Générer les titres dynamiques
-    year_title = f"-{selected_year}" if selected_year else ""
-    operation_title = f"-{selected_operation}" if selected_operation else ""
-    title_suffix = f"{year_title}{operation_title}"
-
-    # 📌 **1. Tableaux**
-    tableau_produits = pd.DataFrame(list(Produit.objects.all().values(
-        'nom_du_produit', 'classe_therapeutique', 'familles_antibiotiques', 'forme_pharmaceutique', 'substances_actives'
-    ))).to_html(classes="table table-striped", index=False, table_id="liste_Vaccination")
-
-    tableau_importations = pd.DataFrame(list(Enregistrement.objects.filter(filters,pays_importation__gte=1).values(
-        'produit__nom_du_produit', 'quantité_importée', 'valeur_financiere','structure_importatrice__structure', 'pays_importation__nom'
-    ))).to_html(classes="table table-striped", index=False, table_id="liste_Vaccination")
-
-    tableau_exportations = pd.DataFrame(list(Enregistrement.objects.filter(filters,pays_exportation__gte=1).values(
-        'produit__nom_du_produit', 'quantité_exportée', 'valeur_financiere','structure_exportatrice__structure', 'pays_exportation__nom'
-    ))).to_html(classes="table table-striped", index=False, table_id="liste_Vaccination")
-
-    tableau_valeurs_financieres = pd.DataFrame(list(Enregistrement.objects.filter(filters).values(
-        'produit__nom_du_produit').annotate(valeur_financiere=Sum('valeur_financiere'))
-    )).to_html(classes="table table-striped", index=False, table_id="liste_Vaccination")
-
-    tableau_firmes_fabrication = pd.DataFrame(list(
-    Enregistrement.objects.filter(filters)
-    .annotate(Quantité=Sum('quantité_fabriquée'))  # Placer annotate() avant values()
-    .filter(Quantité__gt=0)  # Filtrer uniquement les totaux > 0
-    .values('produit__nom_du_produit', 'firme_de_fabrication__structure', 'Quantité')
-)).to_html(classes="table table-striped", index=False, table_id="liste_Vaccination")
-
-    tableau_structures_importatrices = pd.DataFrame(list(
-        Enregistrement.objects.filter(filters)
-        .annotate(Quantité=Sum('quantité_importée'))  # Placer annotate() avant values()
-        .filter(Quantité__gt=0)  # Filtrer uniquement les totaux > 0
-        .values('structure_importatrice__structure', 'Quantité')
-    )).to_html(classes="table table-striped", index=False, table_id="liste_Vaccination")
-
-    tableau_structures_exportatrices = pd.DataFrame(list(
-    Enregistrement.objects.filter(filters)
-    .annotate(Quantité=Sum('quantité_exportée'))  # Calcul de la somme
-    .filter(Quantité__gt=0)  # Exclure les valeurs nulles ou 0
-    .values('structure_exportatrice__structure', 'Quantité')
-)).to_html(classes="table table-striped", index=False, table_id="liste_Vaccination")
-    # 📌 **2. Graphiques**
-    def create_pie_chart(data, labels, title):
-        fig, ax = plt.subplots()
-        ax.pie(data, labels=labels, autopct='%1.1f%%', startangle=90)
+    # === 1. Graphique volume par type d'opération (simple)
+    def generate_bar_chart(labels, values, title, show_ylabel=True):
+        fig, ax = plt.subplots(figsize=(6, 4))
+        bars = ax.bar(labels, values, color=['#007bff', '#dc3545', '#28a745', '#ffc107'])
         ax.set_title(title)
-        return generate_graph_image(fig)
-
-    def create_bar_chart(x, y, title, xlabel, ylabel, color):
-    
-        fig, ax = plt.subplots(figsize=(12, 6))
-        bars = ax.bar(x, y, color=color)
-        ax.set_title(title)
-        ax.set_xlabel(xlabel)
-        ax.set_ylabel(ylabel)
-        plt.xticks(rotation=10)
-        
-        # Ajouter les étiquettes des données sur les barres
+        if not show_ylabel:
+            ax.set_yticks([])
+        else:
+            ax.set_ylabel("Quantité")
         for bar in bars:
-            height = bar.get_height()
-            ax.annotate(f'{height}',
-                        xy=(bar.get_x() + bar.get_width() / 2, height),
-                        xytext=(0, -10),  # 3 points de décalage vers le haut
-                        textcoords="offset points",
-                        ha='center', va='bottom')
-        
-        # Supprimer les étiquettes de l'axe Y
-        ax.yaxis.set_visible(False)
-        
-        return generate_graph_image(fig)
-    
+            yval = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width()/2, yval + 0.5, f'{yval:.0f}', ha='center', fontsize=9)
+        buf = io.BytesIO()
+        plt.tight_layout()
+        plt.savefig(buf, format='png')
+        plt.close(fig)
+        buf.seek(0)
+        return base64.b64encode(buf.read()).decode('utf-8')
 
-    # 📊 **Graphique 1 : Produits par Classe Thérapeutique**
-    data = Enregistrement.objects.filter(filters).values('produit__nom_du_produit', 'produit__classe_therapeutique').annotate(total=Count('id'))
-    graph_produits = create_pie_chart([x['total'] for x in data], [f"{x['produit__nom_du_produit']} ({x['produit__classe_therapeutique']})" for x in data], f"Produits par Classe Thérapeutique{title_suffix}")
+    chart_base64 = generate_bar_chart(
+        ['Importation', 'Exportation', 'Fabrication', 'Dotation'],
+        [
+            enregistrements.aggregate(Sum('quantité_importée'))['quantité_importée__sum'] or 0,
+            enregistrements.aggregate(Sum('quantité_exportée'))['quantité_exportée__sum'] or 0,
+            enregistrements.aggregate(Sum('quantité_fabriquée'))['quantité_fabriquée__sum'] or 0,
+            enregistrements.aggregate(Sum('quantité_de_la_dotation'))['quantité_de_la_dotation__sum'] or 0,
+        ],
+        "Volume total par type d’opération",
+        show_ylabel=False
+    )
 
-    # 📊 **Graphique 2 : Importations par Pays**
-    data = Enregistrement.objects.filter(filters).values('produit__nom_du_produit', 'pays_importation__nom').annotate(total=Sum('quantité_importée'))
-    data = [x for x in data if x['pays_importation__nom'] is not None and x['total'] is not None]
-    graph_importations = create_bar_chart([f"{x['produit__nom_du_produit']} ({x['pays_importation__nom']})" for x in data], [x['total'] for x in data], f"Quantité Importée par Pays{title_suffix}", "Pays", "Quantité", "blue")
-
-    # 📊 **Graphique 3 : Exportations par Pays**
-    data = Enregistrement.objects.filter(filters).values('produit__nom_du_produit', 'pays_exportation__nom').annotate(total=Sum('quantité_exportée'))
-    data = [x for x in data if x['pays_exportation__nom'] is not None and x['total'] is not None]
-    graph_exportations = create_bar_chart([f"{x['produit__nom_du_produit']} ({x['pays_exportation__nom']})" for x in data], [x['total'] for x in data], f"Quantité Exportée par Pays{title_suffix}", "Pays", "Quantité", "green")
-
-    # 📊 **Graphique 4 : Valeur Financière par Produit**
-    data = Enregistrement.objects.filter(filters).values('produit__nom_du_produit').annotate(total=Sum('valeur_financiere'))
-    data = [x for x in data if x['produit__nom_du_produit'] is not None and x['total'] is not None]
-    graph_valeurs = create_bar_chart([x['produit__nom_du_produit'] for x in data], [x['total'] for x in data], f"Valeur Financière des Transactions{title_suffix}", "Produit", "Valeur (FCFA)", "orange")
-     # 📊 **Graphique 5 : Quantité Fabriquée par Firme**
-    data = Enregistrement.objects.filter(filters).values('produit__nom_du_produit', 'firme_de_fabrication__structure').annotate(total=Sum('quantité_fabriquée'))
-    data = [x for x in data if x['firme_de_fabrication__structure'] is not None and x['total'] is not None]
-    graph_firmes = create_bar_chart([f"{x['produit__nom_du_produit']} ({x['firme_de_fabrication__structure']})" for x in data], [x['total'] for x in data], f"Quantité Fabriquée par Firme{title_suffix}", "Firme", "Quantité", "purple")
-
-    # 📊 **Graphique 6 : Quantité Importée par Structure**
-    data = Enregistrement.objects.filter(filters).values('produit__nom_du_produit', 'structure_importatrice__structure').annotate(total=Sum('quantité_importée'))
-    data = [x for x in data if x['structure_importatrice__structure'] is not None and x['total'] is not None]
-    graph_import_struct = create_bar_chart([f"{x['produit__nom_du_produit']} ({x['structure_importatrice__structure']})" for x in data], [x['total'] for x in data], f"Quantité Importée par Structure{title_suffix}", "Structure", "Quantité", "red")
-
-    # 📊 **Graphique 7 : Quantité Exportée par Structure**
-    data = Enregistrement.objects.filter(filters).values('produit__nom_du_produit', 'structure_exportatrice__structure').annotate(total=Sum('quantité_exportée'))
-    data = [x for x in data if x['structure_exportatrice__structure'] is not None and x['total'] is not None]
-    graph_export_struct = create_bar_chart([f"{x['produit__nom_du_produit']} ({x['structure_exportatrice__structure']})" for x in data], [x['total'] for x in data], f"Quantité Exportée par Structure{title_suffix}", "Structure", "Quantité", "cyan")
-     
-
-    # 📊 **Graphique 8 : Top 10 Produits les Plus Importés par Valeur Financière**
-    data_import = Enregistrement.objects.filter(filters).values('produit__nom_du_produit').annotate(
-        total_import=Sum('valeur_financiere')).order_by('-total_import')[:10]
-    produits_import = [x['produit__nom_du_produit'] for x in data_import if x['total_import']]
-    valeurs_import = [x['total_import'] for x in data_import if x['total_import']]
-    graph_top_import = create_trend_line(produits_import, valeurs_import,
-                                         f"Top 10 Produits Importés par Valeur Financière{title_suffix}",
-                                         "Produit", "Valeur (FCFA)", "blue")
-
-    data_export = Enregistrement.objects.filter(filters).values('produit__nom_du_produit').annotate(
-        total_export=Sum('valeur_financiere')).order_by('-total_export')[:10]
-    produits_export = [x['produit__nom_du_produit'] for x in data_export if x['total_export']]
-    valeurs_export = [x['total_export'] for x in data_export if x['total_export']]
-    graph_top_export = create_trend_line(produits_export, valeurs_export,
-                                         f"Top 10 Produits Exportés par Valeur Financière{title_suffix}",
-                                         "Produit", "Valeur (FCFA)", "green")
-
-    # 📌 **3. Passer les données au template**
-    context = {
-        'tableau_produits': tableau_produits,
-        'tableau_importations': tableau_importations,
-        'tableau_exportations': tableau_exportations,
-        'tableau_valeurs_financieres': tableau_valeurs_financieres,
-        'tableau_firmes_fabrication': tableau_firmes_fabrication,
-        'tableau_structures_importatrices': tableau_structures_importatrices,
-        'tableau_structures_exportatrices': tableau_structures_exportatrices,
-        'graph_produits': graph_produits,
-        'graph_importations': graph_importations,
-        'graph_exportations': graph_exportations,
-        'graph_valeurs': graph_valeurs,
-        'graph_firmes': graph_firmes,
-        'graph_import_struct': graph_import_struct,
-        'graph_export_struct': graph_export_struct,
-        'graph_top_import': graph_top_import,
-        'graph_top_export': graph_top_export,
-        'annees': annees,
+    # === 2. Camembert : répartition par type de produit selon type_op
+    chart_mensuel_base64 = ''
+    field_map = {
+        'IMPORTATION': 'quantité_importée',
+        'EXPORTATION': 'quantité_exportée',
+        'FABRICATION': 'quantité_fabriquée',
+        'DOTATION': 'quantité_de_la_dotation'
     }
-    
-    return render(request, 'produit/dashbord.html', context)
+    field = field_map.get(type_op) if type_op else None
+
+    if field:
+        qs = enregistrements.values('produit__type_produit') \
+            .annotate(qte=Sum(field)) \
+            .order_by('produit__type_produit')
+
+        df = pd.DataFrame(list(qs))
+
+        if not df.empty and 'produit__type_produit' in df.columns and 'qte' in df.columns:
+            df = df[df['qte'].notnull()]
+            df['qte'] = pd.to_numeric(df['qte'], errors='coerce')
+            df = df[df['qte'].notnull()]
+            if not df.empty:
+                fig, ax = plt.subplots(figsize=(6, 6))
+                ax.pie(
+                    df['qte'],
+                    labels=df['produit__type_produit'],
+                    autopct='%1.1f%%',
+                    startangle=140
+                )
+                ax.set_title(f"Répartition par type de produit ({type_op.lower().capitalize()})")
+                plt.tight_layout()
+                buf = io.BytesIO()
+                plt.savefig(buf, format='png')
+                plt.close(fig)
+                buf.seek(0)
+                chart_mensuel_base64 = base64.b64encode(buf.read()).decode('utf-8')
+
+    # === 3. Analyse par produit
+    analyse_par_produit = []
+    for prod in Produit.objects.all():
+        enrs = enregistrements.filter(produit=prod)
+        quant_sum = enrs.aggregate(
+            q1=Sum('quantité_importée'), q2=Sum('quantité_exportée'),
+            q3=Sum('quantité_fabriquée'), q4=Sum('quantité_de_la_dotation'))
+        analyse_par_produit.append({
+            'nom': prod.nom_du_produit,
+            'type': prod.type_produit,
+            'nb': enrs.count(),
+            'quantite': sum([q or 0 for q in quant_sum.values()]),
+            'valeur': enrs.aggregate(Sum('valeur_financiere'))['valeur_financiere__sum'] or 0,
+            'amm': 'Oui' if prod.type_produit == 'MEDICAMENT' and prod.numero_autorisation_AMM else 'Non'
+        })
+
+    # === 4. Origine / Destination
+    origine_destination = []
+    for prod in Produit.objects.all():
+        enrs = enregistrements.filter(produit=prod)
+        origine_destination.append({
+            'nom': prod.nom_du_produit,
+            'fab': ", ".join([p for p in enrs.values_list('pays_de_fabrication__nom', flat=True).distinct() if p]),
+            'imp': ", ".join([p for p in enrs.values_list('pays_importation__nom', flat=True).distinct() if p]),
+            'exp': ", ".join([p for p in enrs.values_list('pays_exportation__nom', flat=True).distinct() if p]),
+        })
+
+    # === 5. Importations par structure
+    importations_details = enregistrements.filter(type_enregistrement='IMPORTATION') \
+        .values(
+            'structure_importatrice__structure',
+            'produit__nom_du_produit',
+            'produit__type_produit',
+            'pays_importation__nom'
+        ).annotate(
+            total_quantite=Sum('quantité_importée'),
+            total_valeur=Sum('valeur_financiere')
+        ).order_by('structure_importatrice__structure', 'produit__nom_du_produit')
+
+    annees = Enregistrement.objects.dates('created_at', 'year')
+
+    return render(request, 'produit/dashbord.html', {
+        'total_produits': total_produits,
+        'total_operations': total_operations,
+        'taux_amm': taux_amm,
+        'valeur_totale_operations': valeur_totale_operations,
+        'chart_base64': chart_base64,
+        'chart_mensuel_base64': chart_mensuel_base64,
+        'analyse_par_produit': analyse_par_produit,
+        'origine_destination': origine_destination,
+        'importations_details': importations_details,
+        'structure': structures,
+        'annees': [a.year for a in annees],
+    })
 
 
 ##########################excel##################################

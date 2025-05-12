@@ -1,335 +1,165 @@
 {% extends 'base.html' %}
+{% load static %}
 {% load humanize %}
+
 {% block content %}
-<div class="container mt-4" style="margin-left: 20%;">
-    <h2 class="text-center mb-4">Tableau de Bord des Vaccinations</h2>
+<div class="container mt-4">
+    <h2 class="text-center text-primary">📊 Tableau de bord Vaccination</h2>
 
     <!-- Formulaire de filtrage -->
-    <form method="post" class="needs-validation mt-4" novalidate>
+    <form method="post" class="needs-validation mt-4 mb-4" novalidate>
         {% csrf_token %}
         <div class="row align-items-end">
-
-            <!-- Campagne -->
+            <!-- Filtres -->
             <div class="col-md-2">
-                <label for="id_campagne">Campagne</label>
-                <select name="campagne" class="form-control" id="id_campagne">
+                <label>Campagne</label>
+                <select name="campagne" class="form-control">
                     <option value="">Toutes</option>
                     {% for campagne in campagnes %}
-                    <option value="{{ campagne.id }}" {% if selected_campagne == campagne.id|stringformat:"s" %}selected{% endif %}>{{ campagne.Campagne }}({{ campagne.type_campagne }})</option>
+                        <option value="{{ campagne.id }}" {% if selected_campagne == campagne.id|stringformat:"s" %}selected{% endif %}>
+                            {{ campagne.Campagne }} ({{ campagne.type_campagne }})
+                        </option>
                     {% endfor %}
                 </select>
             </div>
-
-            <!-- Maladie -->
             <div class="col-md-2">
-                <label for="id_maladie">Maladie</label>
-                <select name="maladie" class="form-control" id="id_maladie">
+                <label>Maladie</label>
+                <select name="maladie" class="form-control">
                     <option value="">Toutes</option>
                     {% for maladie in maladies %}
-                    <option value="{{ maladie.id }}" {% if selected_maladie == maladie.id|stringformat:"s" %}selected{% endif %}>{{ maladie.Maladie }}</option>
+                        <option value="{{ maladie.id }}" {% if selected_maladie == maladie.id|stringformat:"s" %}selected{% endif %}>{{ maladie.Maladie }}</option>
                     {% endfor %}
                 </select>
             </div>
-
-            <!-- Région -->
             <div class="col-md-2">
-                <label for="id_region">Région</label>
-                <select name="region" class="form-control" id="id_region">
+                <label>Région</label>
+                <select name="region" class="form-control">
                     <option value="">Toutes</option>
                     {% for region in regions %}
-                    <option value="{{ region.id }}" {% if selected_region == region.id|stringformat:"s" %}selected{% endif %}>{{ region.Nom }}</option>
+                        <option value="{{ region.id }}" {% if selected_region == region.id|stringformat:"s" %}selected{% endif %}>{{ region.Nom }}</option>
                     {% endfor %}
                 </select>
             </div>
-
-            <!-- Espèce -->
             <div class="col-md-2">
-                <label for="id_espece">Espèce</label>
-                <select name="espece" class="form-control" id="id_espece">
+                <label>Espèce</label>
+                <select name="espece" class="form-control">
                     <option value="">Toutes</option>
                     {% for espece in especes %}
-                    <option value="{{ espece.id }}" {% if selected_espece == espece.id|stringformat:"s" %}selected{% endif %}>{{ espece.Espece }}</option>
+                        <option value="{{ espece.id }}" {% if selected_espece == espece.id|stringformat:"s" %}selected{% endif %}>{{ espece.Espece }}</option>
                     {% endfor %}
                 </select>
             </div>
-
-            <!-- Bouton de validation -->
-            <div class="col-md-3" style="margin-top: 2.35%;">
-                <button type="submit" class="btn btn-primary">Filtrer</button>
+            <div class="col-md-3 mt-2" style="margin-top: 2%;">
+                <button type="submit" class="btn btn-primary w-100">Filtrer</button>
             </div>
         </div>
     </form>
 
-    <!-- Carte pour le taux de rapport KBT -->
-</br></br>
-<h4>
-    Situation des chiffres de vaccination de la campagne :
-    <span style="color: brown;">{% if nomcampagne.Campagne %} {{ nomcampagne.Campagne }}({{ nomcampagne.type_campagne }}) {% else %} toutes {% endif %}</span>,
-    maladie :
-    <span style="color: brown;">{% if nommaladie.Maladie %} {{ nommaladie.Maladie }} {% else %} toutes {% endif %}</span>,
-    
-    
-    <span style="color: brown;">
-        {% if nomregion.Nom and not departement_nom %}
-            région : {{ nomregion.Nom }}
-        {% elif nomregion.Nom and departement_nom.Nom %}
-            département : {{ departement_nom.Nom }}
-        {% else %}
-            toutes
-        {% endif %}
-    </span>
-
-    espèce :
-    <span style="color: brown;">{% if nomespece.Espece %} {{ nomespece.Espece }} {% else %} toutes {% endif %}</span>
-</h4>
+    <!-- Indicateurs clés -->
 </br></br></br>
-<div class="row">
-    <div class="col-md-3">
-        <div class="small-box bg-success">
-            <div class="inner btn btn-success" style="width: auto">
-                <h3>{{ taux_kbt }}%</h3>
-                <p>Taux de Rapportage KBT</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-disease"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="small-box bg-success">
-            <div class="inner btn btn-success" style="width:auto">
-                <h3>{{ taux_couverture|floatformat:2 }}%</h3>
-                <p>Taux de Couverture Vaccinale</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-disease"></i>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3">
-        <div class="small-box bg-primary">
-            <div class="inner btn btn-primary" style="width:auto">
-                <h3>{{ total_eleveur|intcomma }}</h3>
-                <p>Total éléveur</p>
-            </div>
-            <div class="icon">
-                <i class="fas fa-disease"></i>
-            </div>
-        </div>
-    </div>
-
-    {% if selected_campagne and selected_maladie %}
+    <div class="row mb-4">
         <div class="col-md-3">
-            <div class="small-box bg-info">
-                <div class="inner btn btn-info" style="width:auto">
-                    <h3>{{ total_vaccine|intcomma }}</h3>
-                    <p>Total vacciné</p>
-                </div>
-                <div class="icon">
-                    <i class="fas fa-disease"></i>
+            <div class="card shadow border-0 text-center">
+                <div class="card-body">
+                    <h5 class="text-muted">🎯 Objectif</h5>
+                    <h4 class="fw-bold">{{ total_objectif|intcomma }}</h4>
                 </div>
             </div>
         </div>
-
         <div class="col-md-3">
-            <div class="small-box bg-danger">
-                <div class="inner btn btn-danger" style="width:auto">
-                    <h3>{{ ecart_vaccination|intcomma }}</h3>
-                    <p>Ecart de réalisation</p>
-                </div>
-                <div class="icon">
-                    <i class="fas fa-disease"></i>
+            <div class="card shadow border-0 text-center">
+                <div class="card-body">
+                    <h5 class="text-muted">💉 Effectif Vacciné</h5>
+                    <h4 class="fw-bold">{{ total_vaccine|intcomma }}</h4>
                 </div>
             </div>
         </div>
-
-        {% if nommaladie.Maladie == 'PPCB' %}
-
         <div class="col-md-3">
-                        <div class="small-box bg-success">
-                            <div class="inner btn btn-success" style="width:auto">
-                                <h3>{{ Taux_realisation_PPCB|floatformat:2 }}%</h3>
-                                <p>Taux de Réalisation PPCB</p>
-                            </div>
-                            <div class="icon">
-                                <i class="fas fa-disease"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-        <div class="col-md-3">
-            <div class="small-box bg-primary">
-                <div class="inner btn btn-primary" style="width:auto">
-                    <h3>{{ dose_perdu_PPCB|intcomma }}</h3>
-                    <p>Doses perdues PPCB</p>
-                </div>
-                <div class="icon">
-                    <i class="fas fa-disease"></i>
+            <div class="card shadow border-0 text-center">
+                <div class="card-body">
+                    <h5 class="text-muted">📈 Taux de Réalisation</h5>
+                    <h4 class="fw-bold">{{ taux_realisation }}%</h4>
                 </div>
             </div>
         </div>
-
-
+        <div class="col-md-3">
+            <div class="card shadow border-0 text-center">
+                <div class="card-body">
+                    <h5 class="text-muted">🛡️ Taux de Couverture</h5>
+                    <h4 class="fw-bold">{{ taux_couverture }}%</h4>
+                </div>
+            </div>
+        </div>
+        {% if taux_marquage %}
+        <div class="col-md-3 mt-4">
+            <div class="card shadow border-0 text-center">
+                <div class="card-body">
+                    <h5 class="text-muted">🔖 Taux de Marquage (PPR)</h5>
+                    <h4 class="fw-bold">{{ taux_marquage }}%</h4>
+                </div>
+            </div>
+        </div>
         {% endif %}
-        {% if nommaladie.Maladie == 'PPR' %}
-            <div class="col-md-3">
-                <div class="small-box bg-warning">
-                    <div class="inner btn btn-warning" style="width: auto">
-                        <h3>{{ total_marked|intcomma }}</h3>
-                        <p>Total marqué</p>
-                    </div>
-                    <div class="icon">
-                        <i class="fas fa-disease"></i>
-                    </div>
-                </div>
-            </div>
+    </div>
 
-
-
-            <div class="col-md-3">
-                <div class="small-box bg-danger">
-                    <div class="inner btn btn-danger" style="width:auto">
-                        <h3>{{ marking_rate|floatformat:2 }}%</h3>
-                        <p>Taux de  marquage</p>
-                    </div>
-                    <div class="icon">
-                        <i class="fas fa-disease"></i>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-3">
-                <div class="small-box bg-success">
-                    <div class="inner btn btn-success" style="width:auto">
-                        <h3>{{ Taux_realisation_PPR|floatformat:2 }}%</h3>
-                        <p>Taux de Réalisation PPR</p>
-                    </div>
-                    <div class="icon">
-                        <i class="fas fa-disease"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-            <div class="col-md-3">
-                <div class="small-box bg-primary">
-                    <div class="inner btn btn-primary" style="width:auto">
-                        <h3>{{ dose_perdu_PPR|intcomma }}</h3>
-                        <p>Doses perdues PPR</p>
-                    </div>
-                    <div class="icon">
-                        <i class="fas fa-disease"></i>
-                    </div>
-                </div>
-            </div>
-
-            
-
-        {% endif %}
-    {% endif %}
-</div>
- 
-        {% if selected_campagne and selected_maladie and not selected_region %}
-
-            <!-- Graphiques -->
-
-            <div class="col-md-6" style="margin-left: 17%;">
-                <div id="graph_performance_campagne">
-                    {% if graph_performance_campagne %}
-                        <img src="{{ graph_performance_campagne }}" alt="Performance par Campagne">
-                    {% else %}
-                        <p>Aucune donnée disponible pour générer ce graphique.</p>
-                    {% endif %}
+    <!-- Graphiques -->
+    <div class="row">
+        <div class="col-12 mb-4">
+            <div class="card shadow border-0">
+                <div class="card-body">
+                   
+                    <img src="data:image/png;base64,{{ graph_region_grouped }}" class="img-fluid" alt="Graphique par région">
                 </div>
             </div>
         </div>
 
-            <div class="row" style="margin-left: 17%;">
-                <div class="col-md-6">
-                    <div id="graph_tendance_mensuelle">
-                        {% if graph_tendance_mensuelle %}
-                            <img src="{{ graph_tendance_mensuelle }}" alt="Tendance Mensuelle des Vaccinations">
-                        {% else %}
-                            <p>Aucune donnée disponible pour générer ce graphique.</p>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <div class="col-md-6" style="margin-left: 1%;">
-                    <div id="graph_vaccination_par_region">
-                        {% if graph_vaccination_par_region %}
-                            <img src="{{ graph_vaccination_par_region }}" alt="Vaccination par Région">
-                        {% else %}
-                            <p>Aucune donnée disponible pour générer ce graphique.</p>
-                        {% endif %}
-                    </div>
+        <div class="col-12 mb-4">
+            <div class="card shadow border-0">
+                <div class="card-body">
+                    <h5 class="card-title">📈 Tendance mensuelle des vaccinations</h5>
+                    <img src="data:image/png;base64,{{ graph_mensuel }}" class="img-fluid" alt="Tendance mensuelle">
                 </div>
             </div>
-            
-        
-            <div class="row mt-4" style="margin-left: 17%;">
-                <div class="col-md-6">
-                    <div id="graph_repartition_espece">
-                        {% if graph_repartition_espece %}
-                            <img src="{{ graph_repartition_espece }}" alt="Répartition par Espèce">
-                        {% else %}
-                            <p>Aucune donnée disponible pour générer ce graphique.</p>
-                        {% endif %}
-                    </div>
-                </div>
-            
-                
-        {% else %}
-            <!-- Tableau de Synthèse -->
-        </br> </br> </br> </br>
-            {% if selected_region %} 
-            <h3>Tableau de Synthèse</h3>
-            <table class="table table-striped" id="liste_Vaccination" style="margin-left: 17%;">
-                <thead>
-                    <tr>
-                        <th>Campagne</th>
-                        <th>Maladie</th>
-                        <th>Département</th>
-                        <th>Équipe</th>
-                        <th>Vaccinés</th>
-                        {% if nommaladie.Maladie == 'PPR' %}
-                        <th>Marqués</th>
-                        <th>DosesPerdues (PPR)</th>
-                        {% endif %}
+        </div>
+    </div>
 
-                        <th>Nombre d'Éleveurs</th>
-                       {% if nommaladie.Maladie == 'PPCB' %}
-                        <th>Doses Perdues (PPCB)</th>
-                        {% endif %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for row in syntheseDepartement %}
+    <!-- Tableau des départements -->
+    {% if tableau_departements %}
+    <div class="card shadow border-0 mt-4">
+        <div class="card-body">
+            <h5 class="card-title">📍 Situation par département</h5>
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead class="table-light">
                         <tr>
-                            <td>{{ row.Campagne }}</td>
-                            <td>{{ row.Maladie }}</td>
-                            <td>{{ row.Département }}</td>
-                            <td>{{ row.Équipe }}</td>
-                            <td>{{ row.EffectifVaccine }}</td>
-                            {% if nommaladie.Maladie == 'PPR' %}
-                            <td>{{ row.EffectifMarque }}</td>
-                            <td>{{ row.DosesPerduesPPR }}</td>
-                            {% endif %}
-                            <td>{{ row.Nombreeleveurs }}</td>
-                            {% if nommaladie.Maladie == 'PPCB' %}
-                            <td>{{ row.DosesPerduesPPCB }}</td>
+                            <th>Département</th>
+                            {% if tableau_departements.0.objectif %}
+                                <th>Objectif</th>
+                                <th>Effectif vacciné</th>
+                                <th>Taux de réalisation (%)</th>
+                            {% else %}
+                                <th>Effectif vacciné</th>
                             {% endif %}
                         </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-            {% endif %}
-             {% endif %}
-   
+                    </thead>
+                    <tbody>
+                        {% for ligne in tableau_departements %}
+                        <tr>
+                            <td>{{ ligne.departement }}</td>
+                            {% if ligne.objectif %}
+                                <td>{{ ligne.objectif|intcomma }}</td>
+                                <td>{{ ligne.vaccines|intcomma }}</td>
+                                <td>{{ ligne.taux }}</td>
+                            {% else %}
+                                <td>{{ ligne.vaccines|intcomma }}</td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
 {% endblock %}
-
-
-
-
-
-
-

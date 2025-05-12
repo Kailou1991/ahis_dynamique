@@ -2,6 +2,8 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("ajax/departements/", views.get_departements, name="ajax_get_departements"),
+    path("ajax/communes/", views.get_communes, name="ajax_get_communes"),
     path('deplacementanimaux_list', views.deplacementanimaux_list, name='deplacementanimaux_list'),
     path('deplacementanimaux/<int:pk>/', views.deplacementanimaux_detail, name='deplacementanimaux_detail'),
     path('deplacementanimaux/create/', views.deplacementanimaux_create, name='deplacementanimaux_create'),

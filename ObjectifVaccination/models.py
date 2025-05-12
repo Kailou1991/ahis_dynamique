@@ -17,8 +17,8 @@ class ObjectifVaccination(models.Model):
     espece = models.ForeignKey(Espece, on_delete=models.CASCADE)  # Clé étrangère vers Espece
     maladie = models.ForeignKey(Maladie, on_delete=models.CASCADE)  # Clé étrangère vers Maladie
     region = models.ForeignKey(Region, on_delete=models.CASCADE)
-    departement = models.ForeignKey(Departement, on_delete=models.CASCADE,null=True, blank=True)  # Clé étrangère vers Region
-    commune = models.ForeignKey(Commune, on_delete=models.CASCADE, null=True, blank=True)
+    departement = models.ForeignKey(Departement, on_delete=models.CASCADE,null=True, blank=True,default=None)  # Clé étrangère vers Region
+    commune = models.ForeignKey(Commune, on_delete=models.CASCADE, null=True, blank=True,default=None)
   
     def __str__(self):
         return f"Objectif de vaccination pour {self.espece} contre {self.maladie}"

@@ -10,6 +10,7 @@
             <h4>Détails du Produit</h4>
         </div>
         <div class="card-body">
+            <p><strong>Type du Produit:</strong> <span id="type_produit"></span></p>
             <p><strong>Nom du Produit:</strong> <span id="nom_du_produit"></span></p>
             <p><strong>Classe Thérapeutique:</strong> <span id="classe_therapeutique"></span></p>
             <p><strong>Familles:</strong> <span id="familles_antibiotiques"></span></p>
@@ -215,6 +216,7 @@
         const produitSelect = document.querySelector('#produit-select');
         const produitNom = document.querySelector('#produit-nom');
         const produitDetails = {
+            type_produit: document.querySelector('#type_produit'),
             nom_du_produit: document.querySelector('#nom_du_produit'),
             classe_therapeutique: document.querySelector('#classe_therapeutique'),
             familles_antibiotiques: document.querySelector('#familles_antibiotiques'),
@@ -230,6 +232,7 @@
             fetch(`/api/produit/${produitId}/`)
                 .then(response => response.json())
                 .then(data => {
+                    produitDetails.type_produit.textContent = data.type_produit;
                     produitDetails.nom_du_produit.textContent = data.nom_du_produit;
                     produitDetails.classe_therapeutique.textContent = data.classe_therapeutique;
                     produitDetails.familles_antibiotiques.textContent = data.familles_antibiotiques;

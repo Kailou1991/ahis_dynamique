@@ -16,10 +16,10 @@ class FoyerForm(forms.ModelForm):
             'nbre_sujets_en_quarantaine', 'nbre_sujets_abattus',
             'vaccinations_recentes', 'maladie_vaccination', 'date_vaccination',
             'prelevement_envoye', 'date_envoi_prelevement', 'nature_prelevement',
-            'resultat_laboratoire', 'date_reception_prelevement', 'date_resultat',
-            'nbre_echant_recu', 'nbre_echant_positif', 'nbre_echant_inexploitable', 'nbre_echant_nonconforme',
-            'laboratoire', 'type_test_labo', 'service_labo', 'absence_reactifs',
-            'resultats_nonconformes', 'recommandations_suivi', 'fichier_resultat',
+            'resultat_laboratoire','date_reception_prelevement','date_resultat','nbre_echant_recu','absence_reactifs',
+             'nbre_echant_positif', 'nbre_echant_inexploitable', 'nbre_echant_nonconforme',
+            'laboratoire', 'type_test_labo', 'service_labo',
+            'recommandations', 'fichier_resultat',
         ]
         widgets = {
             'date_rapportage': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'),
@@ -54,7 +54,6 @@ class FoyerForm(forms.ModelForm):
             'prelevement_envoye': forms.Select(attrs={'class': 'form-control'}),
             'resultat_laboratoire': forms.Select(attrs={'class': 'form-control'}),
             'absence_reactifs': forms.Select(attrs={'class': 'form-control'}),
-            'resultats_nonconformes': forms.Select(attrs={'class': 'form-control'}),
             'espece': forms.Select(attrs={'class': 'form-control'}),
             'maladie': forms.Select(attrs={'class': 'form-control'}),
             'region': forms.Select(attrs={'class': 'form-control'}),
@@ -64,8 +63,7 @@ class FoyerForm(forms.ModelForm):
             'laboratoire': forms.Select(attrs={'class': 'form-control'}),
             'type_test_labo': forms.Select(attrs={'class': 'form-control'}),
             'service_labo': forms.Select(attrs={'class': 'form-control'}),
-
-            'recommandations_suivi': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'recommandations': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'fichier_resultat': forms.FileInput(attrs={'class': 'form-control'}),
             'mesure_controle': forms.SelectMultiple(attrs={'class': 'form-control', 'id': 'mesure_controle'}),
         }

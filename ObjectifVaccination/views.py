@@ -12,7 +12,8 @@ from django.contrib.auth.decorators import user_passes_test
 from django.http import HttpResponseForbidden
 from django.contrib.auth.decorators import user_passes_test
 from data_initialization.decorators import group_required
-from .models import ObjectifVaccination, Maladie, Campagne 
+from .models import ObjectifVaccination, Maladie, Campagne
+from ChiffreVaccination.models import ChiffreVaccination
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.db.models import Subquery, OuterRef
 from django.core.exceptions import ObjectDoesNotExist
@@ -33,7 +34,7 @@ from Campagne.models import Campagne
 @login_required
 def telecharger_modele_objectif(request):
     output = io.BytesIO()
-    columns = ["Campagne", "Type_Campagne", "Effectif_Eligible", "Objectif", "Espece", "Maladie", "Region", "Departement", "Commune"]
+    columns = ["Campagne", "Type_Campagne", "Effectif_Eligible", "Objectif", "Espece", "Maladie", "Region", "Departement"]
     df = pd.DataFrame(columns=columns)
     df.to_excel(output, index=False)
     output.seek(0)
@@ -57,7 +58,7 @@ def importer_objectifs_excel(request):
         # Vérification des colonnes attendues
         colonnes_attendues = {
             "Campagne", "Type_Campagne", "Effectif_Eligible", "Objectif",
-            "Espece", "Maladie", "Region", "Departement", "Commune"
+            "Espece", "Maladie", "Region", "Departement"
         }
 
         colonnes_fichier = set(df.columns.str.strip())  # Trim les noms de colonnes
@@ -93,11 +94,7 @@ def importer_objectifs_excel(request):
                 Region=region,
                 defaults={"Nom": row["Departement"], "Region": region}
             )
-            commune, _ = Commune.objects.get_or_create(
-                Nom__iexact=row["Commune"].strip(),
-                DepartementID=departement,
-                defaults={"Nom": row["Commune"], "DepartementID": departement}
-            )
+           
 
             ObjectifVaccination.objects.update_or_create(
                 campagne=campagne,
@@ -105,7 +102,6 @@ def importer_objectifs_excel(request):
                 maladie=maladie,
                 region=region,
                 departement=departement,
-                commune=commune,
                 defaults={
                     "effectif_eligible": int(row["Effectif_Eligible"]),
                     "objectif": int(row["Objectif"]),
@@ -124,21 +120,20 @@ def importer_objectifs_excel(request):
 def objectif_vaccination_list(request):
     # Récupérer les paramètres de filtre
     last_campagne = Campagne.objects.last()
-    if last_campagne is not None:
-        campagne_id_max = str(last_campagne.Campagne)
-    else:
-        campagne_id_max = None
+    campagne_id_max = str(last_campagne.Campagne) if last_campagne else None
 
     region_id = request.session.get('region_id')
     departement_id = request.session.get('departement_id')
 
+    # Filtrer les objectifs en fonction de la région et du département
     if not region_id:
         objectifs = ObjectifVaccination.objects.all()
     elif region_id and not departement_id:
         objectifs = ObjectifVaccination.objects.filter(region=region_id)
-    elif region_id and departement_id:
+    else:
         objectifs = ObjectifVaccination.objects.filter(region=region_id, departement=departement_id)
 
+    # Appliquer les filtres supplémentaires
     selected_maladie = request.POST.get('maladie')
     selected_campagne = request.POST.get('campagne')
 
@@ -151,9 +146,15 @@ def objectif_vaccination_list(request):
     total_effectif_eligible = objectifs.aggregate(Sum('effectif_eligible'))['effectif_eligible__sum'] or 0
     total_objectif = objectifs.aggregate(Sum('objectif'))['objectif__sum'] or 0
 
-    # Passer les options de maladies et campagnes pour le formulaire de sélection
-    subquery = Maladie.objects.filter(id=OuterRef('id')).annotate(especes=ArrayAgg('Espece__Espece', distinct=True)).values('especes')
-    maladies = Maladie.objects.annotate(especes=Subquery(subquery[:1])).values('id', 'Maladie', 'Type', 'especes')
+    # Récupérer les IDs des maladies présentes dans ObjectifVaccination et ChiffreVaccination
+    maladies_objectif_ids = ObjectifVaccination.objects.values_list('maladie_id', flat=True).distinct()
+    maladies_chiffre_ids = ChiffreVaccination.objects.values_list('maladie_id', flat=True).distinct()
+    maladies_ids = set(maladies_objectif_ids).union(set(maladies_chiffre_ids))
+
+    # Filtrer les maladies en fonction des IDs récupérés
+    maladies = Maladie.objects.filter(id__in=maladies_ids).annotate(
+        especes=ArrayAgg('Espece__Espece', distinct=True)
+    ).values('id', 'Maladie', 'Type', 'especes')
 
     campagnes = Campagne.objects.all()
 
@@ -169,7 +170,6 @@ def objectif_vaccination_list(request):
     }
 
     return render(request, 'ObjectifVaccination/objectif_vaccination_list.html', context)
-
 
 @login_required
 @group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Superviseur de Campagne','Directeur de la Santé Animale')

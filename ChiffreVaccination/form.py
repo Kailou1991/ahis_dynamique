@@ -6,19 +6,13 @@ class ChiffreVaccinationForm(forms.ModelForm):
         model = ChiffreVaccination
         fields = [
             'campagne', 'idkobo', 'date_vaccination', 'maladie', 'espece', 'effectif_vacciné', 
-            'effectif_marqué', 'nombre_eleveur', 'doses_perdus_PPR', 'doses_perdus_PPCB', 
-            'code_equipe', 'type_equipe',  # ✅ Champ ajouté ici
+            'effectif_marqué',  # ✅ Champ ajouté ici
             'region', 'departement', 'commune'
         ]
         widgets = {
             'date_vaccination': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}, format='%Y-%m-%d'),
             'effectif_vacciné': forms.NumberInput(attrs={'class': 'form-control'}),
             'effectif_marqué': forms.NumberInput(attrs={'class': 'form-control'}),
-            'nombre_eleveur': forms.NumberInput(attrs={'class': 'form-control'}),
-            'doses_perdus_PPR': forms.NumberInput(attrs={'class': 'form-control'}),
-            'doses_perdus_PPCB': forms.NumberInput(attrs={'class': 'form-control'}),
-            'code_equipe': forms.TextInput(attrs={'class': 'form-control'}),
-            'type_equipe': forms.Select(attrs={'class': 'form-control'}),  # ✅ Widget ajouté ici
             'campagne': forms.Select(attrs={'class': 'form-control'}),
             'maladie': forms.Select(attrs={'class': 'form-control'}),
             'espece': forms.Select(attrs={'class': 'form-control'}),

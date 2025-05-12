@@ -7,6 +7,11 @@ from Structure.models import Structure
 from django.core.exceptions import ValidationError
 
 class Produit(models.Model):
+    TYPE_PRODUIT_CHOICES = [
+        ('MEDICAMENT', 'Médicament vétérinaire'),
+        ('SEMENCE_ANIMALE', 'Semence animale'),
+        ('MATERIEL_VETERINAIRE', 'Matériel à usage vétérinaire'),
+    ]
     TYPE_MEDICAMENT_CHOICES = [
         ('ANTIMICROBIEN', 'Antimicrobien'),
         ('ANTI_INFLAMMATOIRE', 'Anti-inflammatoire'),
@@ -25,21 +30,10 @@ class Produit(models.Model):
         ('ANTINEOPLASIQUE', 'Antinéoplasique'),
         ('TOPIQUE', 'Topique'),
     ]
-
-
-
-
-
     STATUS_CHOICES = [
         ('ACTIF', 'Actif'),
         ('NON_ACTIF', 'Non actif'),
-        
     ]
-
-
-
-
-
     ANTIBIOTIQUE_CHOICES = [
         ('AMINOSIDE', 'Aminoside'),
         ('FLUOROQUINOLONE', 'Fluoroquinolone'),
@@ -61,33 +55,57 @@ class Produit(models.Model):
         ('ASSO_TETRACYCLINE_NITROFURANE', 'Association Tétracycline + Nitrofuranes'),
         ('ASSO_TETRACYCLINE_MACROLIDE_POLYPEPTIDE', 'Association Tétracycline + Macrolide + Polypeptide'),
     ]
+
     from django.contrib.auth.models import User
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
-   
+
     id = models.AutoField(primary_key=True)
+    type_produit = models.CharField(
+        max_length=50,
+        choices=TYPE_PRODUIT_CHOICES,
+        default='MEDICAMENT',
+        verbose_name="Type de produit"
+    )
     nom_du_produit = models.CharField(max_length=255)
     classe_therapeutique = models.CharField(
         max_length=50,
         choices=TYPE_MEDICAMENT_CHOICES,
-        default='ANTIMICROBIEN'
+        null=True,
+        blank=True
     )
     familles_antibiotiques = models.CharField(
         max_length=100,
         choices=ANTIBIOTIQUE_CHOICES,
-        default='AMINOSIDE'
+        null=True,
+        blank=True
     )
-    forme_pharmaceutique = models.CharField(max_length=255)
-    substances_actives = models.CharField(max_length=255)
-    numero_autorisation_AMM = models.CharField(max_length=255,null=True, blank=True)
-    numero_decision_AMM = models.CharField(max_length=255,null=True, blank=True)
-    date_delivrance_AMM=models.DateField(null=True, blank=True)
+    forme_pharmaceutique = models.CharField(max_length=255,null=True,blank=True)
+    substances_actives = models.CharField(max_length=255,null=True,blank=True)
+    numero_autorisation_AMM = models.CharField(max_length=255, null=True, blank=True)
+    numero_decision_AMM = models.CharField(max_length=255, null=True, blank=True)
+    date_delivrance_AMM = models.DateField(null=True, blank=True)
     status_AMM = models.CharField(
         max_length=50,
         choices=STATUS_CHOICES,
-        default='ACTIF'
+        default='ACTIF',
+        null=True,
+        blank=True
+
     )
-    
-    
+
+    def clean(self):
+        if self.type_produit == 'MEDICAMENT':
+            if not self.classe_therapeutique:
+                raise ValidationError("Le champ 'classe thérapeutique' est requis pour les médicaments.")
+            if self.classe_therapeutique == 'ANTIMICROBIEN' and not self.familles_antibiotiques:
+                raise ValidationError("Le champ 'familles d'antibiotiques' est requis pour les antimicrobiens.")
+        else:
+            self.classe_therapeutique = None
+            self.familles_antibiotiques = None
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.nom_du_produit

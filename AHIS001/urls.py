@@ -25,6 +25,7 @@ urlpatterns = [
     path('', include('actes_admin.urls')),
     path('api/', include('localisation_api.urls')),
     path('', include('sante_publique.urls')),
+    path('', include('inspection_medicaments.urls')),
     
    
     

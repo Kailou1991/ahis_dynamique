@@ -8,6 +8,7 @@
         <thead>
             <tr>
                 <th>Produit</th>
+                <th>Type Produit</th>
                 <th>Classe</th>
                 <th>Opérations</th>
                 <th>Quantité</th>
@@ -21,6 +22,7 @@
             {% for produit in produits %}
             <tr>
                 <td>{{ produit.produit.nom_du_produit }}</td>
+                <td>{{ produit.produit.type_produit }}</td>
                 <td>{{ produit.produit.classe_therapeutique }}</td>
                 <td>{{ produit.type_enregistrement }}</td>
                 <td>

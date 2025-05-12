@@ -64,15 +64,6 @@
                 <div class="invalid-feedback d-block">{{ form.departement.errors }}</div>
             {% endif %}
         </div>
-
-        <div class="form-group">
-            {{ form.commune.label_tag }}
-            {{ form.commune }}
-            {% if form.commune.errors %}
-                <div class="invalid-feedback d-block">{{ form.commune.errors }}</div>
-            {% endif %}
-        </div>
-
         <div class="text-center mt-4 mb-4">
             <button type="submit" class="btn btn-success" style="width: 30%;">Enregistrer</button>
             <a href="{% url 'objectif_vaccination_list' %}" class="btn btn-secondary ml-2">Retour à la liste</a>
@@ -84,7 +75,6 @@
     document.addEventListener('DOMContentLoaded', function () {
         const regionSelect = document.querySelector('select[name="region"]');
         const departementSelect = document.querySelector('select[name="departement"]');
-        const communeSelect = document.querySelector('select[name="commune"]');
         const maladieField = document.querySelector('select[name="maladie"]');
         const especeSelect = document.querySelector('select[name="espece"]');
         const campagneSelect = document.querySelector('select[name="campagne"]');
@@ -107,25 +97,15 @@
             if (regionId) {
                 const data = await fetchData(`/ajouter_chiffre_vaccination/get_departements/?region_id=${regionId}`);
                 updateSelectOptions(departementSelect, data, 'Sélectionner un département');
-                updateSelectOptions(communeSelect, [], 'Sélectionner une commune');
+               
                 if (departementID) departementSelect.value = departementID;
             } else {
                 resetSelect(departementSelect, 'Sélectionner un département');
-                resetSelect(communeSelect, 'Sélectionner une commune');
+                
             }
         }
 
-        async function updateCommunes() {
-            const departementId = departementSelect.value;
-            const communeID = communeSelect.value;
-            if (departementId) {
-                const data = await fetchData(`/ajouter_chiffre_vaccination/get_communes/?departement_id=${departementId}`);
-                updateSelectOptions(communeSelect, data, 'Sélectionner une commune');
-                if (communeID) communeSelect.value = communeID;
-            } else {
-                resetSelect(communeSelect, 'Sélectionner une commune');
-            }
-        }
+        
 
         async function loadMaladies() {
             const especeId = especeSelect.value;
@@ -169,13 +149,12 @@
 
         // Événements
         if (regionSelect) regionSelect.addEventListener('change', updateDepartements);
-        if (departementSelect) departementSelect.addEventListener('change', updateCommunes);
         if (especeSelect) especeSelect.addEventListener('change', loadMaladies);
         if (campagneSelect) campagneSelect.addEventListener('change', updateTypeCampagne);
 
         // Chargements initiaux
         if (regionSelect?.value) updateDepartements();
-        if (departementSelect?.value) updateCommunes();
+      
         if (campagneSelect?.value) updateTypeCampagne();
     });
 </script>

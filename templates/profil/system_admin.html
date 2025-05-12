@@ -7,46 +7,7 @@
 {% block content %}
 <div class="container-fluid my-4" style="margin-left: 17%;">
     <hr>
-    <h3 class="text-center">Situation de la dernière campagne de vaccination {% if campagne_nom.Campagne %} {{ campagne_nom.Campagne }} {% endif %}</h3>
-    <hr>
-
-    <div class="d-flex flex-wrap justify-content-center gap-2">
-        <div class="btn btn-vaccination btn-info text-white d-flex flex-column align-items-center p-3">
-            <h4>{{ taux_kbt_vaccination }}%</h4>
-            <small>Taux de Rapportage KBT</small>
-        </div>
-
-        <div class="btn btn-vaccination btn-primary text-white d-flex flex-column align-items-center p-3">
-            <h4>{{ total_vaccine_PPR|intcomma }}</h4>
-            <small>Total vacciné PPR</small>
-        </div>
-
-        <div class="btn btn-vaccination btn-warning text-dark d-flex flex-column align-items-center p-3">
-            <h4>{{ total_marked_PPR|intcomma }}</h4>
-            <small>Total marqué PPR</small>
-        </div>
-
-        <div class="btn btn-vaccination btn-danger text-white d-flex flex-column align-items-center p-3">
-            <h4>{{ marking_rate_PPR|floatformat:2 }}%</h4>
-            <small>Taux de marquage PPR</small>
-        </div>
-
-        <div class="btn btn-vaccination btn-success text-white d-flex flex-column align-items-center p-3">
-            <h4>{{ Taux_realisation_PPR|floatformat:2 }}%</h4>
-            <small>Taux de Réalisation PPR</small>
-        </div>
-
-        <div class="btn btn-vaccination btn-primary text-white d-flex flex-column align-items-center p-3">
-            <h4>{{ total_vaccine_PPCB|intcomma }}</h4>
-            <small>Total vacciné PPCB</small>
-        </div>
-
-        <div class="btn btn-vaccination btn-success text-white d-flex flex-column align-items-center p-3">
-            <h4>{{ Taux_realisation_PPCB|floatformat:2 }}%</h4>
-            <small>Taux de Réalisation PPCB</small>
-        </div>
-    </div>
-
+    
     <hr>
     <h3 class="text-center">Surveillance des maladies</h3>
     <hr>

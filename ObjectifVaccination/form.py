@@ -13,7 +13,6 @@ class ObjectifVaccinationForm(forms.ModelForm):
             'maladie': forms.Select(attrs={'class': 'form-control'}),
             'region': forms.Select(attrs={'class': 'form-control'}),
             'departement': forms.Select(attrs={'class': 'form-control'}),
-            'commune': forms.Select(attrs={'class': 'form-control'}),
         }
 
     def clean(self):

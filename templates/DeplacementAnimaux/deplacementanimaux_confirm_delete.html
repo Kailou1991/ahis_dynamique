@@ -1,34 +1,59 @@
 {% extends '../base.html' %}
 
 {% block content %}
-<div class="container mt-4" style="margin-left: 20%;">
-    <h2>Confirmer la Suppression</h2>
+<div class="container mt-4" style="margin-left: 20%; text-align: center;">
+    <h2>❌ Confirmer la Suppression</h2>
+
     <div class="card">
         <div class="card-body">
-            <h4 class="card-title">Déplacement de {{ deplacement.nbre_animaux }} {{ deplacement.espece }} de {{ deplacement.provenance }} à {{ deplacement.destination }} le {{ deplacement.date_deplacement }}</h4>
-            <p class="card-text"><strong>Numéro de Certificat:</strong> {{ deplacement.numero_certificat }}</p>
-            <p class="card-text"><strong>Autorité de Délivrance:</strong> {{ deplacement.autorite_delivrance_certificat }}</p>
-            <p class="card-text"><strong>Durée de Validité:</strong> {{ deplacement.duree_validite_certificat }} jours</p>
-            <p class="card-text"><strong>Copie du Certificat:</strong> {% if deplacement.copie_certificat %}<a href="{{ deplacement.copie_certificat.url }}">Télécharger</a>{% else %}Non fournie{% endif %}</p>
-            <p class="card-text"><strong>Provenance:</strong> {{ deplacement.provenance }}</p>
-            <p class="card-text"><strong>Destination:</strong> {{ deplacement.destination }}</p>
-            <p class="card-text"><strong>Date de Déplacement:</strong> {{ deplacement.date_deplacement }}</p>
-            <p class="card-text"><strong>Mode de Transport:</strong> {{ deplacement.get_mode_de_transport_display }}</p>
-            <p class="card-text"><strong>Raison du Déplacement:</strong> {{ deplacement.raison_deplacement }}</p>
-            <p class="card-text"><strong>Origine:</strong> {{ deplacement.origine }}</p>
-            <p class="card-text"><strong> Destination:</strong> {{ deplacement.destination }}</p>
-            <p class="card-text"><strong>Durée du Déplacement:</strong> {{ deplacement.duree_deplacement }} jours</p>
-            <p class="card-text"><strong>Nom du proprietaire:</strong> {{ deplacement.proprietaire }}</p>
-            <p class="card-text"><strong>Contatact du proprietaire:</strong> {{ deplacement.contact_proprietaire }}</p>
-            <p class="card-text"><strong>Nom du Transporteur:</strong> {{ deplacement.nom_transporteur }}</p>
-            <p class="card-text"><strong>Contact du Transporteur:</strong> {{ deplacement.contact_transporteur }}</p>
+            <h4 class="card-title">
+                Déplacement de {{ deplacement.nombre_animaux }} {{ deplacement.espece }} 
+                de {{ deplacement.commune_provenance }} à {{ deplacement.commune_destination }} 
+                le {{ deplacement.date_deplacement }}
+            </h4>
+
+            <p><strong>Espèce :</strong> {{ deplacement.espece }}</p>
+            <p><strong>Nombre :</strong> {{ deplacement.nombre_animaux }}</p>
+
+            <hr>
+            <h5>📄 Contrôles et Certificats</h5>
+            <p><strong>Certificats vaccination contrôlés :</strong> {{ deplacement.nombre_certificats_vaccination_controles }}</p>
+            <p><strong>Certificats vaccination délivrés :</strong> {{ deplacement.nombre_certificats_vaccination_delivres }}</p>
+            <p><strong>Laisser-passer contrôlés :</strong> {{ deplacement.nombre_laisser_passer_controles }}</p>
+            <p><strong>Laisser-passer délivrés :</strong> {{ deplacement.nombre_laisser_passer_delivres }}</p>
+
+            <hr>
+            <h5>📍 Localisation</h5>
+            <p><strong>Région de provenance :</strong> {{ deplacement.region_provenance }}</p>
+            <p><strong>Commune de provenance :</strong> {{ deplacement.commune_provenance }}</p>
+            <p><strong>Région de destination :</strong> {{ deplacement.region_destination }}</p>
+            <p><strong>Commune de destination :</strong> {{ deplacement.commune_destination }}</p>
+            <p><strong>Établissement d'origine :</strong> {{ deplacement.etablissement_origine }}</p>
+            <p><strong>Établissement de destination :</strong> {{ deplacement.etablissement_destination }}</p>
+
+            <hr>
+            <h5>🌐 Coordonnées GPS</h5>
+            <p><strong>Latitude :</strong> {{ deplacement.latitude_poste_controle }}</p>
+            <p><strong>Longitude :</strong> {{ deplacement.longitude_poste_controle }}</p>
+
+            <hr>
+            <h5>🚚 Transport</h5>
+            <p><strong>Durée du déplacement :</strong> {{ deplacement.duree_deplacement }} jours</p>
+            <p><strong>Mode de transport :</strong> {{ deplacement.get_mode_transport_display }}</p>
+            <p><strong>Motif :</strong> {{ deplacement.raison_deplacement }}</p>
+
+            <hr>
+            <h5>👤 Acteurs</h5>
+            <p><strong>Propriétaire :</strong> {{ deplacement.nom_proprietaire }} — {{ deplacement.contact_proprietaire }}</p>
+            <p><strong>Transporteur :</strong> {{ deplacement.nom_transporteur }} — {{ deplacement.contact_transporteur }}</p>
         </div>
     </div>
 
-    <p class="mt-3">Êtes-vous sûr de vouloir supprimer ce déplacement ? Cette action est irréversible.</p>
+    <p class="mt-3 text-danger"><strong>⚠️ Êtes-vous sûr de vouloir supprimer ce déplacement ? Cette action est irréversible.</strong></p>
+
     <form method="post">
         {% csrf_token %}
-        <button type="submit" class="btn btn-danger">Supprimer</button>
+        <button type="submit" class="btn btn-danger"><i class="fa fa-trash"></i> Supprimer</button>
         <a href="{% url 'deplacementanimaux_list' %}" class="btn btn-secondary">Annuler</a>
     </form>
 </div>

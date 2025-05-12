@@ -43,7 +43,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'multiselectfield',
     'crispy_forms',
-    'crispy_bootstrap5',
+    'crispy_bootstrap4',
     "Region",
     "Commune",
     "Departement",
@@ -74,7 +74,8 @@ INSTALLED_APPS = [
    "actes_admin",
    "localisation_api",
    "sante_publique",
-   "integration_kobo",   
+   "integration_kobo",
+   "inspection_medicaments"   
     
 
 
@@ -85,8 +86,8 @@ INSTALLED_APPS = [
 
 
 ]
-CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
-CRISPY_TEMPLATE_PACK = "bootstrap5"
+CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap4"
+CRISPY_TEMPLATE_PACK = "bootstrap4"
 
 
 #koko

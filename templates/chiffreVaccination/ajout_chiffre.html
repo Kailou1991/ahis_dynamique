@@ -97,41 +97,6 @@
             {{ form.effectif_marqué.errors }}
         </div>
 
-        <div class="form-group d-none" id="doses-perdus-ppr-group">
-            {{ form.doses_perdus_PPR.label_tag }}
-            {{ form.doses_perdus_PPR }}
-            {{ form.doses_perdus_PPR.errors }}
-        </div>
-
-        <div class="form-group d-none" id="doses-perdus-ppcb-group">
-            {{ form.doses_perdus_PPCB.label_tag }}
-            {{ form.doses_perdus_PPCB }}
-            {{ form.doses_perdus_PPCB.errors }}
-        </div>
-
-        <div class="form-group">
-            {{ form.nombre_eleveur.label_tag }}
-            {{ form.nombre_eleveur }}
-            {% if form.nombre_eleveur.errors %}
-                <ul class="errorlist">
-                    {% for error in form.nombre_eleveur.errors %}
-                        <li>{{ error }}</li>
-                    {% endfor %}
-                </ul>
-            {% endif %}
-        </div>
-       
-        <div class="form-group">
-            {{ form.code_equipe.label_tag }}
-            {{ form.code_equipe }}
-            {% if form.code_equipe.errors %}
-                <ul class="errorlist">
-                    {% for error in form.code_equipe.errors %}
-                        <li>{{ error }}</li>
-                    {% endfor %}
-                </ul>
-            {% endif %}
-        </div>
     
         <div class="form-group">
             {{ form.region.label_tag }}

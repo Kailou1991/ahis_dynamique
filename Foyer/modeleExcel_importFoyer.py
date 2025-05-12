@@ -37,7 +37,7 @@ data = {
     'nbre_echant_inexploitable': [],
     'laboratoire': [],
     'type_test_labo': [],
-    'Commentaire_labo': []
+    'recommandations': []
 }
 
 df = pd.DataFrame(data)

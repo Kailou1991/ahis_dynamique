@@ -39,15 +39,6 @@
             <th>Effectif Marqué</th>
             <td>{{ chiffre_vaccination.effectif_marqué }}</td>
         </tr>
-        <tr>
-            <th>Dose PPR Perdue</th>
-            <td>{{ chiffre_vaccination.doses_perdus_PPR }}</td>
-        </tr>
-        {% elif chiffre_vaccination.maladie.Maladie == 'PPCB' %}
-        <tr>
-            <th>Dose PPCB Perdue</th>
-            <td>{{ chiffre_vaccination.doses_perdus_PPCB }}</td>
-        </tr>
         {% endif %}
 
         <tr>
@@ -73,10 +64,6 @@
         <tr>
             <th>Indicateur Chiffre KBT</th>
             <td>{{ chiffre_vaccination.chiffre_kbt|yesno:"Oui,Non" }}</td>
-        </tr>
-        <tr>
-            <th>Code Équipe</th>
-            <td>{{ chiffre_vaccination.code_equipe|stringformat:"s" }}</td>
         </tr>
     </table>
 

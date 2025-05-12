@@ -1,140 +1,195 @@
+
 {% extends 'base.html' %}
+{% load static %}
 
 {% block content %}
+<div class="container-fluid mt-4" style="margin-left: 17%;">
+    <h2 class="mb-4">Tableau de bord des Opérations sur les Produits Vétérinaires</h2>
 
-<h2 class="text-center mb-4">Tableau de Bord produits Vétérinaires</h2>   
-
-<!-- Formulaire de filtrage -->
-<form method="post" class="needs-validation mt-4" novalidate style="margin-left: 20%;">
-    {% csrf_token %}
-    <div class="row align-items-end">
+    <!-- Filtres dynamiques -->
+    <form method="post" class="row mb-4">
+        {% csrf_token %}
         <div class="col-md-2">
-            <label for="id_annee">Année</label>
-            <select name="annee" class="form-control" id="id_annee">
-                <option value="">Sélectionner</option>
-                {% for periode in annees %}
-                <option value="{{ periode }}" {% if periode|stringformat:"s" == request.POST.annee %}selected{% endif %}>
-                    {{ periode }}
-                </option>
+            <label>Année</label>
+            <select name="annee" class="form-control">
+                <option value="">Toutes</option>
+                {% for y in annees %}
+                    <option value="{{ y }}" {% if request.POST.annee == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>
                 {% endfor %}
             </select>
         </div>
         <div class="col-md-2">
-            <label for="id_operation">Type d'opération</label>
-            <select name="operation" class="form-control" id="id_operation">
-                <option value="">Sélectionner</option>
-                <option value="DOTATION" {% if request.POST.operation == "DOTATION" %}selected{% endif %}>Dotation</option>
-                <option value="EXPORTATION" {% if request.POST.operation == "EXPORTATION" %}selected{% endif %}>Exportation</option>
-                <option value="IMPORTATION" {% if request.POST.operation == "IMPORTATION" %}selected{% endif %}>Importation</option>
-                <option value="FABRICATION" {% if request.POST.operation == "FABRICATION" %}selected{% endif %}>Fabrication</option>
+            <label>Type d'opération</label>
+            <select name="type_op" class="form-control">
+                <option value="">Tous</option>
+                <option value="IMPORTATION">Importation</option>
+                <option value="EXPORTATION">Exportation</option>
+                <option value="FABRICATION">Fabrication</option>
+                <option value="DOTATION">Dotation</option>
             </select>
         </div>
         <div class="col-md-2">
-            <button type="submit" class="btn btn-primary" style="width: 80%; margin-top: 12%;">Filtrer</button>
+            <label>Structure</label>
+            <select name="structure" class="form-control">
+                <option value="">Toutes</option>
+                {% for y in structure %}
+                    <option value="{{ y.id }}" {% if request.POST.structure == y.id|stringformat:"s" %}selected{% endif %}>{{ y.structure }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label>Type de produit</label>
+            <select name="type_produit" class="form-control">
+                <option value="">Tous</option>
+                <option value="MEDICAMENT">Médicament</option>
+                <option value="SEMENCE_ANIMALE">Semence animale</option>
+                <option value="MATERIEL_VETERINAIRE">Matériel vétérinaire</option>
+            </select>
+        </div>
+        <div class="col-md-2 align-self-end">
+            <button type="submit" class="btn btn-primary w-100" style="margin-top: 10%;">Filtrer</button>
+        </div>
+    </form>
+<hr>
+</br></br>
+    <!-- Tuiles indicateurs -->
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card text-white bg-primary mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Total des produits</h5>
+                    <p class="card-text display-6">{{ total_produits }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-success mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Total des opérations</h5>
+                    <p class="card-text display-6">{{ total_operations }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-info mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Taux produits avec AMM</h5>
+                    <p class="card-text display-6">{{ taux_amm }}%</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-white bg-warning mb-3">
+                <div class="card-body">
+                    <h5 class="card-title">Valeur totale des opérations</h5>
+                    <p class="card-text display-6">{{ valeur_totale_operations|floatformat:0 }} </p>
+                </div>
+            </div>
         </div>
     </div>
-</form>
-
-<br>
-
-<!-- Contenu du dashboard -->
-<div class="container mt-4" style="margin-left: 17%;">
-    <!-- Graphiques -->
-    <div class="row mt-4">
-        <div class="col-md-12 mb-4">
-            
-            <img src="data:image/png;base64,{{ graph_produits }}" class="img-fluid">
+    <hr>
+</br></br>
+    <!-- Graphiques côte à côte -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card h-100">
+              
+                <div class="card-body text-center">
+                    <img src="data:image/png;base64,{{ chart_base64 }}" class="img-fluid" alt="Graphique volume opérations">
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+               
+                <div class="card-body text-center">
+                    {% if chart_mensuel_base64 %}
+                        <img src="data:image/png;base64,{{ chart_mensuel_base64 }}" class="img-fluid" alt="Tendance mensuelle">
+                    {% else %}
+                        <p class="text-muted">Aucune donnée disponible (sélectionnez un type d'opération)</p>
+                    {% endif %}
+                </div>
+            </div>
         </div>
     </div>
+    <hr>
+</br></br>
+    <hr>
+</br></br>
+    <!-- Analyse par produit -->
+    <h4 class="mt-4">Analyse par produit</h4>
+    <table class="table table-bordered table-sm">
+        <thead class="thead-light">
+            <tr>
+                <th>Produit</th>
+                <th>Type</th>
+                <th>Nombre d'opérations</th>
+                <th>Quantité totale</th>
+                <th>Valeur totale (€)</th>
+               
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in analyse_par_produit %}
+            <tr>
+                <td>{{ p.nom }}</td>
+                <td>{{ p.type }}</td>
+                <td>{{ p.nb }}</td>
+                <td>{{ p.quantite|floatformat:0 }}</td>
+                <td>{{ p.valeur|floatformat:0 }}</td>
+                    </tr>
+            {% endfor %}
+        </tbody>
+    </table>
 
-    {% if request.POST.operation == "IMPORTATION" %}
-    <div class="row mt-4">
-        <div class="col-md-12 mb-4">
-            
-            <img src="data:image/png;base64,{{ graph_importations }}" class="img-fluid">
-        </div>
-    </div>
-    <div class="row mt-4">
-        <div class="col-md-12 mb-4">
-            <h4 class="text-center">Top 10 Produits Importés par Valeur Financière</h4>
-            <img src="data:image/png;base64,{{ graph_top_import }}" class="img-fluid">
-        </div>
-    </div>
-    
-    <div class="row mt-4">
-        <div class="col-md-12 mb-4">
-            
-            <img src="data:image/png;base64,{{ graph_import_struct }}" class="img-fluid">
-        </div>
-    </div>
-    {% endif %}
+    <!-- Origine / destination géographique -->
+    <h4 class="mt-4">Origine et destination des produits</h4>
+    <table class="table table-bordered table-sm">
+        <thead class="thead-light">
+            <tr>
+                <th>Produit</th>
+                <th>Pays de fabrication</th>
+                <th>Pays importateur</th>
+                <th>Pays d'exportation</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in origine_destination %}
+            <tr>
+                <td>{{ row.nom }}</td>
+                <td>{{ row.fab }}</td>
+                <td>{{ row.imp }}</td>
+                <td>{{ row.exp }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
 
-    {% if request.POST.operation == "EXPORTATION" %}
-    <div class="row mt-4">
-        <div class="col-md-12 mb-4">
-           
-            <img src="data:image/png;base64,{{ graph_exportations }}" class="img-fluid">
-        </div>
-    </div>
-
-    <div class="row mt-4">
-        <div class="col-md-12 mb-4">
-            <h4 class="text-center">Top 10 Produits Exportés par Valeur Financière</h4>
-            <img src="data:image/png;base64,{{ graph_top_export }}" class="img-fluid">
-        </div>
-    </div>
-    
-
-    <div class="row mt-4">
-        <div class="col-md-12 mb-4">
-            
-            <img src="data:image/png;base64,{{ graph_export_struct }}" class="img-fluid">
-        </div>
-    </div>
-    {% endif %}
-
-    {% if request.POST.operation == "FABRICATION"%}
-    <div class="row mt-4">
-        <div class="col-md-12 mb-4">
-            
-            <img src="data:image/png;base64,{{ graph_firmes }}" class="img-fluid">
-        </div>
-    </div>
-    {% endif %}
-
-    <br>
-
-    <!-- Tableaux -->
-
-    {% if request.POST.operation == "IMPORTATION" or not request.POST.operation %}
-    <h4>Importations</h4>
-    {{ tableau_importations | safe }}
-    {% endif %}
-
-    {% if request.POST.operation == "EXPORTATION" or not request.POST.operation %}
-    <h4>Exportations</h4>
-    
-    {{ tableau_exportations | safe }}
-    {% endif %}
-
-    <h4>Valeurs Financières</h4>
-    {{ tableau_valeurs_financieres | safe }}
-
-    {% if request.POST.operation == "FABRICATION" or not request.POST.operation %}
-    <h4>Produits par Firme de Fabrication</h4>
-    {{ tableau_firmes_fabrication | safe }}
-    {% endif %}
-
-    {% if request.POST.operation == "IMPORTATION" or not request.POST.operation %}
-    <h4>Produits par Structure Importatrice</h4>
-    {{ tableau_structures_importatrices | safe }}
-    {% endif %}
-
-    {% if request.POST.operation == "EXPORTATION" or not request.POST.operation %}
-    <h4>Produits par Structure Exportatrice</h4>
-    {{ tableau_structures_exportatrices | safe }}
-    {% endif %}
-
+    <!-- Tableau des importations par structure -->
+    <h4 class="mt-4">🧾 Importations par structure importatrice</h4>
+    <table class="table table-bordered table-striped table-sm">
+        <thead class="thead-dark">
+            <tr>
+                <th>Structure importatrice</th>
+                <th>Produit</th>
+                <th> Type Produit</th>
+                <th>Pays d’importation</th>
+                <th>Quantité importée</th>
+                <th>Valeur financière</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in importations_details %}
+            <tr>
+                <td>{{ row.structure_importatrice__structure }}</td>
+                <td>{{ row.produit__nom_du_produit }}</td>
+                <td>{{ row.produit__type_produit }}</td>
+                <td>{{ row.pays_importation__nom }}</td>
+                <td>{{ row.total_quantite|floatformat:0 }}</td>
+                <td>{{ row.total_valeur|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
 </div>
-
 {% endblock %}

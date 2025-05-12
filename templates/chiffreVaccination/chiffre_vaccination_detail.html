@@ -47,26 +47,7 @@
                 <div class="col-sm-4 font-weight-bold">Effectif Marqué</div>
                 <div class="col-sm-8">{{ chiffres_vaccination.effectif_marqué }}</div>
             </div>
-            <div class="row mb-2">
-                <div class="col-sm-4 font-weight-bold">Dose PPR Perdue</div>
-                <div class="col-sm-8">{{ chiffres_vaccination.doses_perdus_PPR }}</div>
-            </div>
-            {% elif chiffres_vaccination.maladie|stringformat:"s" == "PPCB" %}
-            <div class="row mb-2">
-                <div class="col-sm-4 font-weight-bold">Dose PPCB Perdue</div>
-                <div class="col-sm-8">{{ chiffres_vaccination.doses_perdus_PPCB }}</div>
-            </div>
             {% endif %}
-
-            <div class="row mb-2">
-                <div class="col-sm-4 font-weight-bold">Équipe</div>
-                <div class="col-sm-8">{{ chiffres_vaccination.code_equipe }}</div>
-            </div>
-
-            <div class="row mb-2">
-                <div class="col-sm-4 font-weight-bold">Type d'Équipe</div>
-                <div class="col-sm-8">{{ chiffres_vaccination.get_type_equipe_display }}</div>
-            </div>
 
             <div class="row mb-2">
                 <div class="col-sm-4 font-weight-bold">Région</div>

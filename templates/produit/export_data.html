@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load humanize %}
 {% block content %}
-<div class="container" style="margin-left: 17%;">
+<div class="container">
     <h2 class="text-center mb-4">Exportation des données de produits Vétérinaires</h2>
 
     <!-- Formulaire de filtrage et d'exportation -->
@@ -34,7 +34,7 @@
             <input type="hidden" name="export" id="export_input" value="False">
 
             <div class="col-md-3">
-                <button type="submit" class="btn btn-primary" id="filter_export_btn" style="margin-top: 30px;">
+                <button type="submit" class="btn btn-success" id="filter_export_btn" style="margin-top: 30px;">
                     Filtrer / Exporter en Excel
                 </button>
             </div>

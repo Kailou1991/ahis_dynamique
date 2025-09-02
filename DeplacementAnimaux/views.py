@@ -21,13 +21,13 @@ from django.utils.timezone import now
 # ✅ VUES CRUD
 
 @login_required
-@group_required('Administrateur Système', 'Administrateur Régional', 'Administrateur Départemental', 'Directeur de la Santé Animale')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires', 'Administrateur Régional', 'Administrateur Départemental', 'Directeur de la Santé Animale')
 def deplacementanimaux_list(request):
     deplacements = DeplacementAnimal.objects.all()
     return render(request, 'DeplacementAnimaux/deplacementanimaux_list.html', {'deplacements': deplacements})
 
 @login_required
-@group_required('Administrateur Système', 'Administrateur Régional', 'Administrateur Départemental', 'Directeur de la Santé Animale')
+@group_required('Administrateur Système', 'Directeur Générale des services vétérinaires','Administrateur Régional', 'Administrateur Départemental', 'Directeur de la Santé Animale')
 def deplacementanimaux_detail(request, pk):
     deplacement = get_object_or_404(DeplacementAnimal, pk=pk)
     return render(request, 'DeplacementAnimaux/deplacementanimaux_detail.html', {'deplacement': deplacement})
@@ -245,7 +245,7 @@ def generate_movement_map(queryset):
 
 
 @login_required
-@group_required('Administrateur Système', 'Administrateur Régional', 'Administrateur Départemental', 'Directeur de la Santé Animale')
+@group_required('Administrateur Système', 'Directeur Générale des services vétérinaires','Administrateur Régional', 'Administrateur Départemental', 'Directeur de la Santé Animale')
 def tableau_de_bord(request):
     # Filtres
     espece_id = request.POST.get("espece")
@@ -321,7 +321,7 @@ def tableau_de_bord(request):
 # ✅ EXPORT EXCEL
 
 @login_required
-@group_required('Administrateur Système', 'Administrateur Régional', 'Administrateur Départemental', 'Directeur de la Santé Animale')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires', 'Administrateur Régional', 'Administrateur Départemental', 'Directeur de la Santé Animale')
 def export_deplacement_animaux_xls(request):
     deplacements = DeplacementAnimal.objects.all()
     data = []

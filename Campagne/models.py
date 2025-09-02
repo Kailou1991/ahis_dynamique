@@ -1,10 +1,11 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.db.models.functions import Lower, Trim
 
 class Campagne(models.Model):
     TYPE_CAMPAGNE_CHOICES = [
-        ('masse', 'Masse'),
-        ('ciblee', 'Ciblée'),
+        ('Masse', 'Masse'),
+        ('Ciblee', 'Ciblée'),
     ]
 
     Campagne = models.CharField("Période de la campagne", max_length=100)  # ex : 2023-2024
@@ -13,9 +14,17 @@ class Campagne(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
 
     class Meta:
-        unique_together = ('Campagne', 'type_campagne')
-        verbose_name = "Campagne"
-        verbose_name_plural = "Campagnes"
+        constraints = [
+        models.UniqueConstraint(
+            Lower(Trim("Campagne")), "type_campagne",
+            name="uniq_campaign_type_ci_trimmed"
+        ),
+    ]
+
 
     def __str__(self):
         return f"{self.Campagne} ({self.get_type_campagne_display()})"
+
+
+
+

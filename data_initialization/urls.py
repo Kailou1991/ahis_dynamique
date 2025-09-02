@@ -26,8 +26,17 @@ from .views import (
     login_view,
     register_view,
     logout_view,
+    dashboard_general,
+    aibd_admin_view,
+    santePublique_admin_view,
+    receptioniste_admin_view,
+    analyste_admin_view,
+    directeurlbao_admin_view,
+    
+
+    
     #dashbord_view,
-    calcul_statistiques_vaccination,
+   
     
 
 )
@@ -41,13 +50,23 @@ urlpatterns = [
     path('animateur-admin/', animateur_admin_view, name='animateur_admin'),
     path('dsa-admin/', dsa_admin_view, name='dsa_admin'),
     path('medicament-admin/', medicament_admin_view, name='medicament_admin'),
+    path('aibd-admin/', aibd_admin_view, name='aibd_admin'),
+    path('santePublique_admin/', santePublique_admin_view, name='santePublique_admin'),
+    
     path('superviseur-admin/', superviseur_admin_view, name='superviseur_admin'),
     path('public-admin/', public_admin_view, name='public_admin'),
     path('rh-admin/', rh_admin_view, name='rh_admin'),
     path('agent_suivi-admin/', agent_suivi_admin_view, name='agent_suivi_admin'),
     path('register/', register_view, name='register'),
     path('accounts/logout/', logout_view, name='logout'),
-    path('statistiques/', calcul_statistiques_vaccination, name='statistiques_vaccination'),
+    path('', dashboard_general, name='dashboard_general'),
+
+    ##############labo
+    
+    path('receptioniste_admin/', receptioniste_admin_view, name='receptioniste_admin'),
+    path('analyste_admin/', analyste_admin_view, name='analyste_admin'),
+     path('directeurlbao_admin/', directeurlbao_admin_view, name='directeurlbao_admin'),
+
 
  
 ]

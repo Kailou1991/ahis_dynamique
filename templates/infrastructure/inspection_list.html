@@ -1,12 +1,18 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="container mt-4" style="margin-left: 17%; max-width: 1000px;">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="text-primary text-center w-100">
+<div class="container mt-4" >
+    <div class="d-flex justify-content-between ">
+        <h2 class="text-primary">
             📋 Inspections de l'infrastructure : <strong>{{ infrastructure.nom }}</strong>
         </h2>
-        <a href="{% url 'inspection_create' %}" class="btn btn-success">+ Nouvelle inspection</a>
+         {% with user.groups.all|first as first_group %}
+       {% if first_group.name != 'Directeur Générale des services vétérinaires'  %}
+
+        <a href="{% url 'inspection_create' %}" class="btn btn-primary">+ Nouvelle inspection</a>
+    {% endif %}
+    {% endwith %}
+
     </div>
 
     {% if inspections %}
@@ -20,8 +26,14 @@
                     <th>État après</th>
                     <th>Commentaire</th>
                     <th>👁️</th>
+                     {% with user.groups.all|first as first_group %}
+                     {% if first_group.name != 'Directeur Générale des services vétérinaires'  %}
+
                     <th>✏️</th>
                     <th>🗑️</th>
+                    {% endif %}
+                    {% endwith %}
+
                 </tr>
             </thead>
             <tbody>
@@ -57,11 +69,17 @@
                     <td class="text-center">
                         <a href="{% url 'inspection_detail' inspection.pk %}" class="btn btn-sm btn-info me-1">👁️Détails</a>
                     </td>
+                     {% with user.groups.all|first as first_group %}
+                    {% if first_group.name != 'Directeur Générale des services vétérinaires'  %}
+
                         <td class="text-center"> 
                         <a href="{% url 'inspection_update' inspection.pk %}" class="btn btn-sm btn-warning me-1">✏️Editer</a>
                     </td> 
                         <td class="text-center"> <a href="{% url 'inspection_delete' inspection.pk %}" class="btn btn-sm btn-danger" onclick="return confirm('Confirmer la suppression ?');">🗑️Supprimer</a>
                     </td>
+                    {% endif %}
+                    {% endwith %}
+
                 </tr>
                 {% endfor %}
             </tbody>

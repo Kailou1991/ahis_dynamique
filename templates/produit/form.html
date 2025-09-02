@@ -33,21 +33,11 @@
         {% for field in form %}
         {% if field.name != 'user' %}
             <div class="form-group" id="{{ field.name }}-field">
-                <div class="d-flex align-items-center">
+                
                     {{ field.label_tag }}
                     {{ field }}
-                    {% if field.name == 'produit' %}
-                        <button type="button" class="btn btn-success ml-2" data-toggle="modal" data-target="#addProduitModal" style="margin-top: -6%; margin-left: 101%;">+</button>
-                    {% elif field.name == 'partenaire_de_dotation' %}
-                        <button type="button" class="btn btn-success ml-2" data-toggle="modal" data-target="#addPartenaireModal" style="margin-top: -6%; margin-left: 101%;">+</button>
-                    {% elif field.name == 'firme_de_fabrication' %}
-                        <button type="button" class="btn btn-success ml-2" data-toggle="modal" data-target="#addFirmeModal" style="margin-top: -6%; margin-left: 101%;">+</button>
-                    {% elif field.name == 'structure_importatrice' %}
-                        <button type="button" class="btn btn-success ml-2" data-toggle="modal" data-target="#addStructureImportModal" style="margin-top: -6%; margin-left: 101%;">+</button>
-                    {% elif field.name == 'structure_exportatrice' %}
-                        <button type="button" class="btn btn-success ml-2" data-toggle="modal" data-target="#addStructureExportModal" style="margin-top: -6%; margin-left: 101%;">+</button>
-                    {% endif %}
-                </div> 
+                   
+                
                 {{ field.errors }}
             </div>
             {% endif %}

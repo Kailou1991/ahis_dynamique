@@ -219,7 +219,7 @@ def get_filtered_queryset(queryset, periode_data, region):
 
     return queryset.filter(date_enregistrement__range=(date_debut, date_fin))
 
-
+@login_required
 def dashboard_sante_publique(request):
     form = PeriodeRapportForm(request.POST or None)
     context = {"form": form}
@@ -301,7 +301,7 @@ def dashboard_sante_publique(request):
 
     return render(request, "sante_publique/dashboard_sante_publique.html", context)
 
-
+@login_required
 def export_sante_publique_excel(request):
     wb = openpyxl.Workbook()
     wb.remove(wb.active)  # Retirer la feuille par défaut
@@ -351,11 +351,11 @@ def export_sante_publique_excel(request):
     add_sheet("Saisies Organes", saisie_organe_headers, saisie_organe_rows)
 
     # 5. Inspection Viande
-    inspection_headers = ['Date Inspection', 'Abattoir', 'Inspecteur', 'Espèce', 'Autre espèce', 'État animal',
+    inspection_headers = ['Date Inspection', 'Abattoir', 'Inspecteur', 'Espèce', 'État animal',
                           'Signes Anormaux', 'Autres signes', 'Aspect Carcasse', 'Poumons', 'Foie', 'Rate',
                           'Cœur', 'Anomalies Description', 'Observations', 'Signature']
     inspection_rows = InspectionViande.objects.select_related("espece").values_list(
-        'date_inspection', 'abattoir', 'inspecteur', 'espece__Espece', 'autre_espece',
+        'date_inspection', 'abattoir', 'inspecteur', 'espece__Espece', 
         'etat_animal', 'signes_anormaux', 'autre_signe_anormal', 'aspect_carcasse',
         'poumons', 'foie', 'rate', 'coeur', 'description_anomalies', 'observations', 'signature_inspecteur'
     )

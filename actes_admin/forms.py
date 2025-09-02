@@ -97,7 +97,7 @@ class AffectationForm(forms.ModelForm):
         agents = User.objects.filter(groups__name="Agent de suivi de demande")
         if demande:
             agents_deja_affectes = demande.affectations.values_list('agent_id', flat=True)
-            agents = agents.exclude(id__in=agents_deja_affectes)
+            #agents = agents.exclude(id__in=agents_deja_affectes)
 
-        self.fields['agent'].queryset = agents
+        #self.fields['agent'].queryset = agents
         self.fields['agent'].label_from_instance = lambda obj: f"{obj.first_name} {obj.last_name}"

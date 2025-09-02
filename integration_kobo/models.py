@@ -17,3 +17,5 @@ class SyncLog(models.Model):
     date_sync = models.DateTimeField(auto_now_add=True)
     status = models.CharField(max_length=20)
     message = models.TextField()
+
+

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<div class="container mt-4" style="margin-left: 17%;">
+<div class="container mt-4">
     <h2 class="text-center text-uppercase">Suivi des demandes administratives</h2>
 
     <div class="mb-3">
@@ -19,7 +19,7 @@
                 <th>Statut actuel</th>
                 <th>Agent de suivi (niveau central)</th>
                 <th>Détails</th>
-                {% if first_group.name == 'Administrateur Système' or first_group.name == 'Directeur de la Santé Animale' %}
+                {% if first_group.name == 'Administrateur Système' or first_group.name == 'Directeur de la Santé Animale' or first_group.name == 'Directeur Générale des services vétérinaires' %}
                     <th>Affecter un agent</th>
                 {% endif %}
                 {% if first_group.name in 'Administrateur Départemental Administrateur Régional Agent de suivi de demande' %}

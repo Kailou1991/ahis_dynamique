@@ -4,7 +4,7 @@ from . import views
 urlpatterns = [
     # Soumission de la demande
     path('soumettre/', views.soumettre_demande, name='soumettre_demande'),
-
+    path('soumettre_public/', views.soumettre_demande_public, name='soumettre_demande_public'),
     # Upload du document signé (accessible au niveau central)
     path('document-signe/<int:demande_id>/', views.uploader_document_final, name='uploader_document_final'),
     path('demandes/', views.liste_demandes, name='liste_demandes'),

@@ -8,7 +8,7 @@ class FoyerForm(forms.ModelForm):
     class Meta:
         model = Foyer
         fields = [
-            'date_rapportage', 'espece', 'maladie', 'region', 'departement', 'commune',
+            'date_signalement','date_rapportage', 'espece', 'maladie', 'region', 'departement', 'commune',
             'localite', 'lieu_suspicion', 'nom_lieu_suspicion', 'longitude', 'latitude',
             'effectif_troupeau', 'nbre_sujets_malade', 'nbre_sujets_morts',
             'nbre_des_cas_de_morsure_humains', 'nbre_des_cas_de_morsure_animaux',
@@ -16,13 +16,15 @@ class FoyerForm(forms.ModelForm):
             'nbre_sujets_en_quarantaine', 'nbre_sujets_abattus',
             'vaccinations_recentes', 'maladie_vaccination', 'date_vaccination',
             'prelevement_envoye', 'date_envoi_prelevement', 'nature_prelevement',
-            'resultat_laboratoire','date_reception_prelevement','date_resultat','nbre_echant_recu','absence_reactifs',
-             'nbre_echant_positif', 'nbre_echant_inexploitable', 'nbre_echant_nonconforme',
+            'resultat_laboratoire','resultat_analyse','date_reception_prelevement','date_resultat','nbre_echant_recu','absence_reactifs',
+              'nbre_echant_inexploitable',
             'laboratoire', 'type_test_labo', 'service_labo',
             'recommandations', 'fichier_resultat',
         ]
         widgets = {
             'date_rapportage': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'),
+            'date_signalement': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'),
+           
             'date_vaccination': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'),
             'date_envoi_prelevement': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'),
             'date_reception_prelevement': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'),
@@ -46,13 +48,11 @@ class FoyerForm(forms.ModelForm):
             'nbre_sujets_en_quarantaine': forms.NumberInput(attrs={'class': 'form-control'}),
             'nbre_sujets_abattus': forms.NumberInput(attrs={'class': 'form-control'}),
             'nbre_echant_recu': forms.NumberInput(attrs={'class': 'form-control'}),
-            'nbre_echant_positif': forms.NumberInput(attrs={'class': 'form-control'}),
-            'nbre_echant_inexploitable': forms.NumberInput(attrs={'class': 'form-control'}),
-            'nbre_echant_nonconforme': forms.NumberInput(attrs={'class': 'form-control'}),
-
+             'nbre_echant_inexploitable': forms.NumberInput(attrs={'class': 'form-control'}),
             'vaccinations_recentes': forms.Select(attrs={'class': 'form-control'}),
             'prelevement_envoye': forms.Select(attrs={'class': 'form-control'}),
             'resultat_laboratoire': forms.Select(attrs={'class': 'form-control'}),
+            'resultat_analye': forms.Select(attrs={'class': 'form-control'}),
             'absence_reactifs': forms.Select(attrs={'class': 'form-control'}),
             'espece': forms.Select(attrs={'class': 'form-control'}),
             'maladie': forms.Select(attrs={'class': 'form-control'}),

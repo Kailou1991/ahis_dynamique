@@ -2,20 +2,36 @@
 {% load monetaires %}
 
 {% block content %}
-<div class="container mt-4" style="margin-left: 17%;">
+<div class="container mt-4">
     <h2 class="text-center mb-4">📊 Tableau de bord - des demandes d'actes administratifs</h2>
 <!-- Sélecteur de région -->
 </br>
-<form method="get" class="mb-4 text-end">
-    <label for="region">📍 Région :</label>
-    <select name="region" id="region" class="form-select d-inline-block w-auto" style="width: 150px;height: 30px;">
-        <option value="">Toutes les régions</option>
-        {% for reg in regions %}
-            <option value="{{ reg.id }}" {% if reg.id|stringformat:"s" == region_id %}selected{% endif %}>{{ reg.Nom }}</option>
-        {% endfor %}
-    </select>
-    <button type="submit" class="btn btn-primary btn-sm ms-2">Filtrer</button>
+<form method="get" class="row g-2 align-items-center mb-4">
+    <!-- Région -->
+    <div class="col-auto">
+        <label for="region" class="form-label mb-0">
+            📍 Région :
+        </label>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <select name="region" id="region" class="form-select">
+            <option value="">Toutes les régions</option>
+            {% for reg in regions %}
+                <option value="{{ reg.id }}" {% if reg.id|stringformat:"s" == region_id %}selected{% endif %}>
+                    {{ reg.Nom }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <!-- Bouton -->
+    <div class="col-auto">
+        <button type="submit" class="btn btn-success">
+            <i class="fa fa-filter me-1"></i> Filtrer
+        </button>
+    </div>
 </form>
+
 </br>
     <!-- KPI Cards -->
     <div class="row text-center mb-4">

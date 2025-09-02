@@ -1,9 +1,15 @@
 {% extends 'base.html' %}
 {% block content %}
-<div class="container mt-4" style="margin-left: 17%;">
+<div class="container mt-4">
   <div class="d-flex justify-content-between mb-3">
     <h3>📋 Liste des inspections de viande</h3>
-    <a href="{% url 'ajouter_inspection_viande' %}" class="btn btn-success">+ Nouvelle</a>
+     {% with user.groups.all|first as first_group %}
+     {% if first_group.name != 'Directeur Générale des services vétérinaires'  %}
+
+    <a href="{% url 'ajouter_inspection_viande' %}" class="btn btn-primary">+ Nouvelle</a>
+ {% endif %}
+    {% endwith %}
+
   </div>
   <table class="table table-striped" id="liste_Vaccination">
     <thead class="table-light">
@@ -32,9 +38,18 @@
           <td>{{ i.description_anomalies }}</td>
          
           <td>{{ i.date_inspection }}</td>
+           
+
           <td>
+            {% with user.groups.all|first as first_group %}
+           {% if first_group.name != 'Directeur Générale des services vétérinaires'  %}
+   
             <a href="{% url 'modifier_inspection_viande' i.id %}" class="btn btn-sm btn-warning">Modifier</a>
             <a href="{% url 'supprimer_inspection_viande' i.id %}" class="btn btn-sm btn-danger">Supprimer</a>
+          
+{% endif %}
+    {% endwith %}
+
           </td>
         </tr>
       {% endfor %}

@@ -72,10 +72,7 @@ from datetime import date
 
 
 @login_required
-@group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance','Directeur de la Santé Animale')
-
-
-
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance','Directeur de la Santé Animale')
 def foyer_list(request):
     user = request.user
     user_groups = set(user.groups.values_list('name', flat=True))
@@ -86,7 +83,7 @@ def foyer_list(request):
         'laboratoire', 'type_test_labo', 'maladie_vaccination'
     ]
 
-    if user_groups & {'Administrateur Système', 'Animateur de la Surveillance', 'Directeur de la Santé Animale'}:
+    if user_groups & {'Administrateur Système','Directeur Générale des services vétérinaires', 'Animateur de la Surveillance', 'Directeur de la Santé Animale'}:
         foyers = Foyer.objects.select_related(*related_fields)
     elif 'Administrateur Régional' in user_groups:
         region_id = request.session.get('region_id')
@@ -514,239 +511,374 @@ def detail_foyer(request, pk):
 ########################################################################
 #                      Bulletin 
 ######################################################################""
-def generer_contenu_pdf_bulletin(buffer, foyers, start_date, end_date, periode_type, region_id, departement_id):
+
+@login_required
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires',
+                'Administrateur Régional','Administrateur Départemental',
+                'Animateur de la Surveillance','Directeur de la Santé Animale')
+
+def generer_contenu_pdf_bulletin(request, buffer, foyers, start_date, end_date, periode_type, region_id, departement_id):
+    """
+    Bulletin PDF (A4 paysage) – version détaillée et professionnelle (sans cartes)
+    Sections :
+      - En‑tête (Ministère / Direction)
+      - KPI / tuiles synthèse (foyers, sensibles, malades, morts, mortalité, morbidité, létalité)
+      - Résumé exécutif
+      - T1 : Indicateurs par maladie (+ graphique des taux)
+      - T2 : Répartition par région (+ par département si non filtré au niveau département)
+      - T3 : Laboratoire (si champs dispo)
+      - T4 : Foyers récents (10 lignes)
+      - Annexe : Liste complète (paginée automatiquement)
+    """
+    # === Imports locaux ===
     from reportlab.lib.pagesizes import A4, landscape
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, PageBreak
-    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, PageBreak, KeepTogether
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib import colors
     from reportlab.lib.units import cm
-    from django.conf import settings
-    from .models import Region, Departement
     from django.db.models import Sum, Count
-    import matplotlib.pyplot as plt
-    import pandas as pd
+    from django.conf import settings
     from io import BytesIO
     import os
+    import matplotlib.pyplot as plt
 
-    doc = SimpleDocTemplate(buffer, pagesize=landscape(A4))
+    # Modèles (adapte si besoin)
+    from Foyer.models import Ministere, DirectionSV, Foyer
+    from Region.models import Region
+    from Departement.models import Departement
+
+    # ---------- Helpers ----------
+    def fmt_int(v):
+        try:
+            return f"{int(v):,}".replace(",", " ")
+        except Exception:
+            return "0"
+
+    def pct(num, den):
+        try:
+            num = float(num or 0); den = float(den or 0)
+            return round((num / den) * 100, 1) if den else 0.0
+        except Exception:
+            return 0.0
+
+    def kpi_tile(label, value, sub=None, bg="#f8f9fa"):
+        """Retourne un mini-tableau stylé façon carte KPI."""
+        t = Table(
+            [[Paragraph(f"<b>{label}</b>", styles["KPI_Label"])],
+             [Paragraph(f"{value}", styles["KPI_Value"])],
+             [Paragraph(sub or "", styles["KPI_Sub"])]],
+            colWidths=[5.2*cm], rowHeights=[0.8*cm, 1.2*cm, 0.6*cm]
+        )
+        t.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,-1), colors.HexColor(bg)),
+            ('BOX', (0,0), (-1,-1), 0.7, colors.HexColor("#dee2e6")),
+            ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+            ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ]))
+        return t
+
+    def zebra_style(tbl, header_bg="#0b5ed7"):
+        tbl.setStyle(TableStyle([
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor(header_bg)),
+            ('TEXTCOLOR', (0,0), (-1,0), colors.white),
+            ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0,0), (-1,0), 9),
+            ('GRID', (0,0), (-1,-1), 0.35, colors.grey),
+            ('ALIGN', (1,1), (-1,-1), 'CENTER'),
+            ('FONTSIZE', (0,1), (-1,-1), 8),
+            ('ROWBACKGROUNDS', (0,1), (-1,-1), [colors.whitesmoke, colors.Color(0.98,0.98,0.98)]),
+            ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ]))
+
+    # ---------- Styles ----------
     styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="TitreBleu", fontSize=16, leading=20, alignment=1, textColor=colors.darkblue))
+    styles.add(ParagraphStyle(name="SousTitre", fontSize=11, leading=14, alignment=1, textColor=colors.black))
+    styles.add(ParagraphStyle(name="NormalSmall", fontSize=8, leading=10))
+    styles.add(ParagraphStyle(name="NormalCenter", fontSize=9, alignment=1))
+    styles.add(ParagraphStyle(name="H2", fontSize=12, leading=15, spaceBefore=8, spaceAfter=6, textColor=colors.HexColor("#0b5ed7")))
+    styles.add(ParagraphStyle(name="H3", fontSize=10, leading=13, spaceBefore=6, spaceAfter=4, textColor=colors.HexColor("#0b5ed7")))
+    styles.add(ParagraphStyle(name="KPI_Label", fontSize=8, textColor=colors.HexColor("#6c757d")))
+    styles.add(ParagraphStyle(name="KPI_Value", fontSize=16, leading=18, textColor=colors.HexColor("#212529")))
+    styles.add(ParagraphStyle(name="KPI_Sub", fontSize=7, textColor=colors.HexColor("#6c757d")))
+
+    # ---------- Document ----------
+    doc = SimpleDocTemplate(
+        buffer, pagesize=landscape(A4),
+        leftMargin=18, rightMargin=18, topMargin=18, bottomMargin=18
+    )
     content = []
 
-    drapeau = os.path.join(settings.BASE_DIR, 'static/img/drapeau_niger.png')
-    armoirie = os.path.join(settings.BASE_DIR, 'static/img/armoirie_niger.jpeg')
-    images_header = Table([
-        [Image(drapeau, width=60, height=40),
-         Paragraph("<b>REPUBLIQUE DU NIGER<br/>FRATERNITE – TRAVAIL – PROGRES</b>", styles['Title']),
-         Image(armoirie, width=60, height=60)]
-    ], colWidths=[70, 400, 70])
-    content.extend([images_header, Spacer(1, 12)])
+    # ---------- En-tête ----------
+    ministere_nom = Ministere.objects.first().nom if Ministere.objects.exists() else "MINISTÈRE …"
+    direction_nom = DirectionSV.objects.first().nom if DirectionSV.objects.exists() else "DIRECTION DES SERVICES VÉTÉRINAIRES"
+    drapeau = os.path.join(settings.BASE_DIR, 'static/img/drapeau.jpg')
+    armoirie = os.path.join(settings.BASE_DIR, 'static/img/armoirie.png')
 
-    content.append(Paragraph("MINISTERE DE L'AGRICULTURE ET DE L’ELEVAGE", styles['Title']))
-    content.append(Paragraph("DIRECTION GENERALE DES SERVICES VETERINAIRES", styles['Title']))
-    content.append(Spacer(1, 12))
+    header = Table([[
+        Image(drapeau, width=60, height=40) if os.path.exists(drapeau) else Paragraph("", styles["NormalSmall"]),
+        Paragraph("<b>REPUBLIQUE DU SENEGAL<br/>UN PEUPLE – UN BUT – UNE FOI</b>", styles['NormalCenter']),
+        Image(armoirie, width=60, height=60) if os.path.exists(armoirie) else Paragraph("", styles["NormalSmall"]),
+    ]], colWidths=[70, 400, 70])
+    content.extend([header, Spacer(1, 6)])
 
-    titre = "Rapport {} sur la situation zoosanitaire".format(periode_type)
+    content.append(Paragraph(ministere_nom.upper(), styles["TitreBleu"]))
+    content.append(Paragraph(direction_nom.upper(), styles["SousTitre"]))
+    content.append(Spacer(1, 4))
+
+    # ---------- Titre et période ----------
+    titre = f"Bulletin {periode_type} de situation zoosanitaire"
     if region_id:
         region_nom = Region.objects.filter(id=region_id).values_list('Nom', flat=True).first()
-        titre += f" de la région de {region_nom}"
+        if region_nom: titre += f" – Région : {region_nom}"
     if departement_id:
         departement_nom = Departement.objects.filter(id=departement_id).values_list('Nom', flat=True).first()
-        titre += f" du département de {departement_nom}"
-    content.append(Paragraph(titre, styles['Title']))
+        if departement_nom: titre += f" – Département : {departement_nom}"
+    content.append(Paragraph(titre, styles['H2']))
+    content.append(Paragraph(f"Période : <b>{start_date.strftime('%d/%m/%Y')}</b> au <b>{end_date.strftime('%d/%m/%Y')}</b>", styles["Normal"]))
 
-    periode_txt = f"Du {start_date.strftime('%d/%m/%Y')} au {end_date.strftime('%d/%m/%Y')}"
-    content.append(Paragraph(periode_txt, styles['Normal']))
-    content.append(Spacer(1, 6))
-
-    maladies = foyers.values_list('maladie__Maladie', flat=True).distinct()
-    if maladies:
-        liste = "<br/>" + "<br/> ".join(["-> " + m for m in maladies])
-        content.append(Paragraph("Suspicion des maladies suivantes :", styles['Normal']))
-        content.append(Paragraph(liste, styles['Normal']))
-
-    foyers_oui = foyers.filter(resultat_laboratoire__in=["OUI", "Oui", "oui"]).count()
-    foyers_non = foyers.filter(resultat_laboratoire__in=["NON", "Non", "non"]).count()
-    content.append(Paragraph(
-        f"<br/><b><font color='red'>{foyers_oui} foyers avec résultat labo, {foyers_non} sans résultat.</font></b>",
-        styles['Normal']))
-
-    content.append(Spacer(1, 12))
-    content.append(Paragraph("1. Statistiques par maladie :", styles['Heading2']))
-
-    stats_data = [["Maladie", "Foyers", "Sensibles", "Malades", "Morts", "Vaccinés", "Traites", "T. Morbidité %", "T. Létalité %"]]
-    stats = foyers.values('maladie__Maladie').annotate(
-        n=Count('id'), s=Sum('effectif_troupeau'), m=Sum('nbre_sujets_malade'),
-        morts=Sum('nbre_sujets_morts'), v=Sum('nbre_sujets_vaccines'), t=Sum('nbre_sujets_traites')
+    # ---------- KPI Tiles ----------
+    agg = foyers.aggregate(
+        sens=Sum('effectif_troupeau'),
+        mal=Sum('nbre_sujets_malade'),
+        morts=Sum('nbre_sujets_morts'),
     )
-    for row in stats:
-        attaque = (row['m'] or 0) / (row['s'] or 1) * 100
-        letalite = (row['morts'] or 0) / (row['m'] or 1) * 100
-        stats_data.append([
-            Paragraph(row['maladie__Maladie'], styles['Normal']), row['n'], row['s'] or 0, row['m'] or 0, row['morts'] or 0,
-            row['v'] or 0, row['t'] or 0, f"{attaque:.1f}", f"{letalite:.1f}"
+    total_foyers = foyers.count()
+    g_sens = agg.get('sens') or 0
+    g_mal = agg.get('mal') or 0
+    g_morts = agg.get('morts') or 0
+
+    kpi_row1 = [
+        kpi_tile("Foyers", fmt_int(total_foyers)),
+        kpi_tile("Sensibles", fmt_int(g_sens)),
+        kpi_tile("Malades", fmt_int(g_mal)),
+        kpi_tile("Morts", fmt_int(g_morts)),
+    ]
+    kpi_row2 = [
+        kpi_tile("Mortalité (%)", f"{pct(g_morts, g_sens):.1f}", "morts / sensibles", bg="#f1f3f5"),
+        kpi_tile("Morbidité (%)", f"{pct(g_mal, g_sens):.1f}", "malades / sensibles", bg="#f1f3f5"),
+        kpi_tile("Létalité (%)", f"{pct(g_morts, g_mal):.1f}", "morts / malades", bg="#f1f3f5"),
+        kpi_tile("Période", f"{(end_date-start_date).days+1} j", f"{start_date:%d/%m} → {end_date:%d/%m/%Y}", bg="#f1f3f5"),
+    ]
+    content.extend([Table([kpi_row1], colWidths=[5.4*cm]*4, hAlign="LEFT", spaceBefore=6, spaceAfter=3),
+                    Table([kpi_row2], colWidths=[5.4*cm]*4, hAlign="LEFT"),
+                    Spacer(1, 8)])
+
+    # ---------- Résumé exécutif ----------
+    top_mal = list(
+        foyers.values('maladie__Maladie')
+              .annotate(m=Sum('nbre_sujets_malade'))
+              .order_by('-m')[:3]
+    )
+    top_txt = ", ".join([f"{r['maladie__Maladie']} ({fmt_int(r['m'])})" for r in top_mal]) if top_mal else "—"
+    resume = (
+        f"<b>Résumé exécutif.</b> <b>{fmt_int(total_foyers)}</b> foyers enregistrés sur la période, "
+        f"impliquant <b>{fmt_int(g_mal)}</b> sujets malades et <b>{fmt_int(g_morts)}</b> décès "
+        f"(population sensible : {fmt_int(g_sens)}). "
+        f"Pathologies dominantes (par cas) : {top_txt}."
+    )
+    content.extend([Paragraph(resume, styles["Normal"]), Spacer(1, 8)])
+
+    # ---------- T1 : Par maladie + graphique des taux ----------
+    content.append(Paragraph("Tableau 1 – Indicateurs par maladie", styles["H3"]))
+    t1_header = ["Maladie", "Foyers", "Sensibles", "Malades", "Morts", "Mortalité %", "Morbidité %", "Létalité %"]
+    t1_rows = [t1_header]
+
+    stats_mal = (foyers.values('maladie__Maladie')
+                        .annotate(
+                            foy=Count('id'),
+                            sens=Sum('effectif_troupeau'),
+                            mal=Sum('nbre_sujets_malade'),
+                            morts=Sum('nbre_sujets_morts'),
+                        )
+                        .order_by('-mal', 'maladie__Maladie'))
+
+    labels, m_mor, m_morb, m_leta = [], [], [], []
+    for r in stats_mal:
+        mal_nom = r['maladie__Maladie'] or "—"
+        sens, mal, morts = r['sens'] or 0, r['mal'] or 0, r['morts'] or 0
+        mort_pct = pct(morts, sens)
+        morb_pct = pct(mal, sens)
+        leta_pct = pct(morts, mal)
+        t1_rows.append([
+            Paragraph(mal_nom, styles["NormalSmall"]),
+            fmt_int(r['foy']), fmt_int(sens), fmt_int(mal), fmt_int(morts),
+            f"{mort_pct:.1f}", f"{morb_pct:.1f}", f"{leta_pct:.1f}",
         ])
+        labels.append(mal_nom); m_mor.append(mort_pct); m_morb.append(morb_pct); m_leta.append(leta_pct)
 
-    table = Table(stats_data, colWidths=[75]*9, repeatRows=1)
-    table.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,0), colors.darkblue),
-        ('TEXTCOLOR', (0,0), (-1,0), colors.white),
-        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
-        ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0,0), (-1,-1), 8),
-        ('GRID', (0,0), (-1,-1), 0.5, colors.black),
-        ('BACKGROUND', (0,1), (-1,-1), colors.beige),
-    ]))
-    content.extend([table, PageBreak()])
+    t1 = Table(t1_rows, hAlign="LEFT")
+    zebra_style(t1)
+    content.append(t1)
 
-    try:
-        df = pd.DataFrame([[cell.text if hasattr(cell, 'text') else cell for cell in row] for row in stats_data[1:]], columns=stats_data[0])
-        df.set_index("Maladie", inplace=True)
-        df[df.columns[1:7]] = df[df.columns[1:7]].apply(pd.to_numeric)
+    if labels:
+        try:
+            import numpy as np
+            x = np.arange(len(labels)); width = 0.28
+            fig, ax = plt.subplots(figsize=(8.8, 3.2))
+            ax.bar(x - width, m_mor,  width, label='Mortalité %')
+            ax.bar(x,         m_morb, width, label='Morbidité %')
+            ax.bar(x + width, m_leta, width, label='Létalité %')
+            ax.set_xticks(x); ax.set_xticklabels(labels, rotation=30, ha='right', fontsize=8)
+            ax.set_ylabel("Taux (%)"); ax.set_title("Taux par maladie")
+            ax.legend(loc="upper left", ncol=3, fontsize=8)
+            ax.grid(axis='y', linestyle='--', alpha=0.3)
+            bio = BytesIO(); fig.tight_layout(); fig.savefig(bio, format='PNG', dpi=160); bio.seek(0)
+            content.extend([Spacer(1, 6), Image(bio, width=560, height=240)])
+            plt.close(fig)
+        except Exception:
+            pass
 
-        fig, ax = plt.subplots(figsize=(12, 5))
-        df_plot = df[df.columns[1:6]]
-        df_plot.plot(kind="bar", ax=ax, width=0.8)
-        ax.set_title("Effectifs par maladie")
-        ax.set_ylabel("Nombre")
-        ax.set_xlabel("")
-        ax.legend(loc='upper left', bbox_to_anchor=(0, -0.15), ncol=3)
+    content.append(Spacer(1, 8))
 
-        for container in ax.containers:
-            ax.bar_label(container, fmt='%d', label_type='edge', fontsize=7)
+    # ---------- T2 : Répartition spatiale (Région / Département) ----------
+    content.append(Paragraph("Tableau 2 – Répartition par région", styles["H3"]))
+    t2_rows = [["Région", "Foyers", "Sensibles", "Malades", "Morts"]]
+    stats_reg = (foyers.values('region__Nom')
+                        .annotate(foy=Count('id'),
+                                  sens=Sum('effectif_troupeau'),
+                                  mal=Sum('nbre_sujets_malade'),
+                                  morts=Sum('nbre_sujets_morts'))
+                        .order_by('region__Nom'))
+    for r in stats_reg:
+        t2_rows.append([
+            Paragraph(r['region__Nom'] or "—", styles["NormalSmall"]),
+            fmt_int(r['foy']), fmt_int(r['sens'] or 0),
+            fmt_int(r['mal'] or 0), fmt_int(r['morts'] or 0),
+        ])
+    t2 = Table(t2_rows, hAlign="LEFT", colWidths=[5.2*cm, 2.4*cm, 2.6*cm, 2.6*cm, 2.6*cm])
+    zebra_style(t2)
+    content.append(t2)
 
-        plt.xticks(rotation=45, ha='right')
-        plt.tight_layout()
-
-        img = BytesIO()
-        fig.savefig(img, format='PNG')
-        img.seek(0)
-        content.append(Image(img, width=600, height=300))
-    except Exception as e:
-        content.append(Paragraph(f"Erreur graphique : {e}", styles['Normal']))
-
-    content.append(PageBreak())
-
-    foyers_avec_resultat = foyers.filter(resultat_laboratoire__in=["OUI", "Oui", "oui"])
-    if foyers_avec_resultat.exists():
-        content.append(Paragraph("2. Détail des foyers avec résultats laboratoire :", styles['Heading2']))
-
-        headers = [
-            "Localité (Commune)", "Maladie", "Prélèvement", "Éch. reçus",
-            "Éch. positifs", "Non conformes", "Type Test", "Service Labo", "Com.Labo"
-        ]
-
-        rows = [headers]
-        for f in foyers_avec_resultat:
-            localisation = f"{f.localite}\n({f.commune.Nom})"
-            rows.append([
-                Paragraph(localisation, styles['Normal']),
-                Paragraph(f.maladie.Maladie, styles['Normal']),
-                Paragraph(f.nature_prelevement or "-", styles['Normal']),
-                Paragraph(str(f.nbre_echant_recu or 0), styles['Normal']),
-                Paragraph(str(f.nbre_echant_positif or 0), styles['Normal']),
-                Paragraph(str(f.nbre_echant_nonconforme or 0), styles['Normal']),
-                Paragraph(f.type_test_labo.test if f.type_test_labo else "-", styles['Normal']),
-                Paragraph(f.service_labo or "-", styles['Normal']),
-                Paragraph(f.recommandations or "-", styles['Normal'])
+    # Si on n’est pas déjà filtré au niveau département : ajouter le détail départements
+    if not departement_id:
+        content.append(Spacer(1, 6))
+        content.append(Paragraph("Détail – par département", styles["H3"]))
+        t2b_rows = [["Département", "Foyers", "Sensibles", "Malades", "Morts"]]
+        stats_dep = (foyers.values('departement__Nom')
+                            .annotate(foy=Count('id'),
+                                      sens=Sum('effectif_troupeau'),
+                                      mal=Sum('nbre_sujets_malade'),
+                                      morts=Sum('nbre_sujets_morts'))
+                            .order_by('departement__Nom'))
+        for r in stats_dep:
+            t2b_rows.append([
+                Paragraph(r['departement__Nom'] or "—", styles["NormalSmall"]),
+                fmt_int(r['foy']), fmt_int(r['sens'] or 0),
+                fmt_int(r['mal'] or 0), fmt_int(r['morts'] or 0),
             ])
+        t2b = Table(t2b_rows, hAlign="LEFT", colWidths=[5.2*cm, 2.4*cm, 2.6*cm, 2.6*cm, 2.6*cm])
+        zebra_style(t2b)
+        content.append(t2b)
 
-        table2 = Table(rows, colWidths=[4*cm, 3*cm, 2.5*cm, 2.5*cm, 2.5*cm, 2.5*cm, 3*cm, 3*cm, 5*cm], repeatRows=1)
-        table2.setStyle(TableStyle([
-            ('BACKGROUND', (0,0), (-1,0), colors.grey),
-            ('TEXTCOLOR', (0,0), (-1,0), colors.whitesmoke),
-            ('ALIGN', (0,0), (-1,-1), 'CENTER'),
-            ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0,0), (-1,-1), 7),
-            ('GRID', (0,0), (-1,-1), 0.5, colors.black),
-            ('VALIGN', (0,0), (-1,-1), 'TOP'),
-        ]))
-        content.extend([Spacer(1, 12), table2, PageBreak()])
+    content.append(Spacer(1, 8))
 
-    content.append(Paragraph("3. Détail par localité et par maladies :", styles['Heading2']))
+    # ---------- T3 : Laboratoire (si colonnes disponibles) ----------
+    # Adapte les noms si besoin : resultat_laboratoire, nbre_echant_recu, nbre_echant_positif, type_test_labo, service_labo
+    has_lab = True
+    lab_cols = ["resultat_laboratoire", "nbre_echant_recu", "nbre_echant_positif"]
+    for c in lab_cols:
+        if not hasattr(Foyer, c):
+            has_lab = False; break
 
-    details = [[
-        "Localité (Commune)", "Maladie", "Sensibles", "Malades", "Morts", "Vaccinés", "Traités",
-        "Quarantaines", "Abattus", "Mesures"
-    ]]
+    if has_lab:
+        content.append(Paragraph("Tableau 3 – Activité de laboratoire", styles["H3"]))
+        t3_rows = [["Maladie", "Éch. reçus", "Éch. positifs", "Taux positifs %"]]
+        stats_lab = (foyers.values('maladie__Maladie')
+                          .annotate(
+                              recu=Sum('nbre_echant_recu'),
+                              pos=Sum('nbre_echant_positif'),
+                          )
+                          .order_by('maladie__Maladie'))
+        for r in stats_lab:
+            recu = r['recu'] or 0; pos = r['pos'] or 0
+            t3_rows.append([
+                Paragraph(r['maladie__Maladie'] or "—", styles["NormalSmall"]),
+                fmt_int(recu), fmt_int(pos), f"{pct(pos, recu):.1f}",
+            ])
+        t3 = Table(t3_rows, hAlign="LEFT", colWidths=[6.2*cm, 3.2*cm, 3.2*cm, 3.2*cm])
+        zebra_style(t3)
+        content.append(t3)
+        content.append(Spacer(1, 8))
 
-    for f in foyers:
-        localisation = f"{f.localite}\n({f.commune.Nom})"
-        details.append([
-            Paragraph(localisation, styles['Normal']),
-            Paragraph(f.maladie.Maladie, styles['Normal']),
-            f.effectif_troupeau, f.nbre_sujets_malade, f.nbre_sujets_morts,
-            f.nbre_sujets_vaccines, f.nbre_sujets_traites,
-            f.nbre_sujets_en_quarantaine, f.nbre_sujets_abattus,
-            Paragraph(", ".join(f.mesure_controle or []), styles['Normal']),
-           
+    # ---------- T4 : Foyers récents ----------
+    content.append(Paragraph("Tableau 4 – Foyers récents (10 derniers)", styles["H3"]))
+    recent = foyers.order_by('-date_rapportage')[:10]
+    t4_rows = [["Date", "Localité (Commune)", "Maladie", "Sensibles", "Malades", "Morts", "Mesures"]]
+    for f in recent:
+        loc = f"{(f.localite or '').strip()} ({getattr(f.commune, 'Nom', '-')})"
+        mesures = ", ".join(f.mesure_controle or []) if getattr(f, "mesure_controle", None) else "-"
+        t4_rows.append([
+            f.date_rapportage.strftime("%d/%m/%Y") if f.date_rapportage else "-",
+            Paragraph(loc, styles["NormalSmall"]),
+            Paragraph(getattr(f.maladie, 'Maladie', '-'), styles["NormalSmall"]),
+            fmt_int(f.effectif_troupeau or 0),
+            fmt_int(f.nbre_sujets_malade or 0),
+            fmt_int(f.nbre_sujets_morts or 0),
+            Paragraph(mesures, styles["NormalSmall"]),
         ])
+    t4 = Table(t4_rows, hAlign="LEFT",
+               colWidths=[2.2*cm, 5.4*cm, 3.6*cm, 2.2*cm, 2.2*cm, 2.2*cm, 7.0*cm])
+    zebra_style(t4)
+    content.append(t4)
 
-    table3 = Table(details, colWidths=[4*cm, 3*cm, 2*cm, 2*cm, 2*cm, 2*cm, 2*cm, 2*cm, 2*cm, 4*cm, 3*cm], repeatRows=1)
-    table3.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,0), colors.darkgrey),
-        ('TEXTCOLOR', (0,0), (-1,0), colors.whitesmoke),
-        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
-        ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0,0), (-1,-1), 7),
-        ('GRID', (0,0), (-1,-1), 0.5, colors.black),
-        ('VALIGN', (0,0), (-1,-1), 'TOP'),
-    ]))
-    content.append(table3)
-        # ✅ Ajouter la carte des foyers (via folium + selenium)
-    from reportlab.platypus import Paragraph, Spacer, Image, PageBreak, KeepTogether
-    from selenium import webdriver
-    from selenium.webdriver.chrome.options import Options
-    from reportlab.pdfgen import canvas
-    from reportlab.lib.pagesizes import A4, landscape
-    from PyPDF2 import PdfReader, PdfWriter
-    import tempfile
-    import os
-    import time
+    # ---------- Recommandations (brèves) ----------
+    content.append(Spacer(1, 8))
+    content.append(Paragraph("Recommandations prioritaires", styles["H3"]))
+    reco = [
+        "Maintenir la surveillance active dans les zones les plus touchées.",
+        "Si mortalité/morbidité élevées : intensifier la sensibilisation et les mesures de biosécurité.",
+        "Renforcer la notification précoce par les acteurs de terrain.",
+        "Adapter les contrôles de mouvements d’animaux selon la dynamique observée.",
+    ]
+    content.append(Paragraph("• " + "<br/>• ".join(reco), styles["Normal"]))
 
-    try:
-        # ✅ Générer la carte HTML avec folium
-        carte_html = generer_carte_foyers(foyers)
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".html") as f:
-            f.write(carte_html.encode("utf-8"))
-            f.flush()
-
-            options = Options()
-            options.headless = True
-            options.add_argument("--disable-gpu")
-            options.add_argument("--no-sandbox")
-            options.add_argument("--window-size=1400,700")
-
-            driver = webdriver.Chrome(options=options)
-            driver.get(f"file://{f.name}")
-            time.sleep(3)
-
-            png_path = os.path.join(tempfile.gettempdir(), "carte_foyers.png")
-            driver.save_screenshot(png_path)
-            driver.quit()
-
-        # ✅ Création du bloc carte avec titre + image + légende sur une seule page
-        carte_title = Paragraph("Carte des foyers zoosanitaires (Niger, {:%d/%m/%Y})".format(end_date), styles['Heading2'])
-        carte_image = Image(png_path, width=800, height=400)
-        carte_legend = Paragraph("Légende : chaque cercle correspond à un foyer, coloré par maladie. L’échelle est fixe.", styles['Normal'])
-
-        bloc_carte = KeepTogether([
-            carte_title,
-            Spacer(1, 6),
-            carte_image,
-            Spacer(1, 6),
-            carte_legend
-        ])
-
-        content.append(bloc_carte)
+    # ---------- Annexe : liste complète (paginée) ----------
+    full_qs = (foyers
+               .select_related("region", "departement", "commune", "maladie")
+               .order_by('-date_rapportage', 'region__Nom', 'departement__Nom'))
+    if full_qs.exists():
         content.append(PageBreak())
+        content.append(Paragraph("Annexe – Liste détaillée des foyers", styles["H3"]))
+        ann_headers = ["Date", "Région", "Département", "Commune", "Localité", "Maladie", "Sensibles", "Malades", "Morts"]
+        rows = [ann_headers]
+        count = 0
+        for f in full_qs:
+            rows.append([
+                f.date_rapportage.strftime("%d/%m/%Y") if f.date_rapportage else "-",
+                getattr(f.region, 'Nom', '-'),
+                getattr(f.departement, 'Nom', '-'),
+                getattr(f.commune, 'Nom', '-'),
+                (f.localite or '').strip(),
+                getattr(f.maladie, 'Maladie', '-'),
+                fmt_int(f.effectif_troupeau or 0),
+                fmt_int(f.nbre_sujets_malade or 0),
+                fmt_int(f.nbre_sujets_morts or 0),
+            ])
+            count += 1
+            # pagination douce : on coupe toutes les ~35 lignes
+            if count % 35 == 0:
+                t = Table(rows, hAlign="LEFT",
+                          colWidths=[2.0*cm, 3.4*cm, 3.8*cm, 4.2*cm, 3.6*cm, 3.8*cm, 2.2*cm, 2.2*cm, 2.2*cm])
+                zebra_style(t)
+                content.append(KeepTogether([t, Spacer(1, 6)]))
+                rows = [ann_headers]  # reset pour la page suivante
+        # dernière page
+        if len(rows) > 1:
+            t = Table(rows, hAlign="LEFT",
+                      colWidths=[2.0*cm, 3.4*cm, 3.8*cm, 4.2*cm, 3.6*cm, 3.8*cm, 2.2*cm, 2.2*cm, 2.2*cm])
+            zebra_style(t)
+            content.append(t)
 
-    except Exception as e:
-        content.append(Paragraph(f"Erreur lors de la génération de la carte : {e}", styles['Normal']))
+    # ---------- Pied de page ----------
+    content.append(Spacer(1, 10))
+    content.append(Paragraph(
+        f"<font size='8' color='#6c757d'>Bulletin généré automatiquement par AHIS – "
+        f"{end_date.strftime('%d/%m/%Y')}.</font>", styles["Normal"]
+    ))
 
-        
-
+    # Build
     doc.build(content)
-
 
 
 def generer_bulletin(request):
@@ -764,9 +896,11 @@ def generer_bulletin(request):
         departement_id = request.session.get('departement_id')
 
         def get_date_range():
+            from datetime import datetime, date, timedelta
             if periode_type == 'Hebdomadaire' and form.cleaned_data.get('semaine'):
                 semaine = int(form.cleaned_data['semaine'])
                 start = datetime.strptime(f'{annee}-W{semaine}-1', "%Y-W%U-%w").date()
+                
                 end = min(start + timedelta(days=6), today)
                 return start, end
 
@@ -821,7 +955,7 @@ def generer_bulletin(request):
             buffer = BytesIO()
 
             # Appel à la fonction qui construit le contenu du PDF
-            generer_contenu_pdf_bulletin(
+            generer_contenu_pdf_bulletin(request,
                 buffer=buffer,
                 foyers=foyers,
                 start_date=start_date,
@@ -858,7 +992,7 @@ def get_filtre_session(region_id, departement_id):
     return filtres
 
 @login_required
-@group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance','Directeur de la Santé Animale')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance','Directeur de la Santé Animale')
 def dashboardFoyer(request):
     region_session = request.session.get('region_id')
     departement_session = request.session.get('departement_id')
@@ -874,6 +1008,8 @@ def dashboardFoyer(request):
 
     form = PeriodeRapportForm(request.POST or None, region_session=region_session)
     if request.method == 'POST' and form.is_valid():
+        import datetime
+
         periode_type = form.cleaned_data['periode_type']
         annee = int(form.cleaned_data['annee'])
         maladieSelectione = form.cleaned_data.get('maladie') or 0
@@ -998,14 +1134,17 @@ def dashboardFoyer(request):
 
 
 def calculate_date_range(periode_type, annee, form, today):
+   
     # Détermine les dates de début et de fin en fonction du type de période
     start_date, end_date = None, None
     
+    from datetime import datetime, date, timedelta
+
     if periode_type == 'Hebdomadaire' and form.cleaned_data.get('semaine'):
-        semaine_num = form.cleaned_data['semaine']
-        start_date = datetime.strptime(f'{annee}-W{semaine_num}-1', "%Y-W%U-%w").date()
+        semaine_num = int(form.cleaned_data['semaine'])
+        # Utilisation de la norme ISO 8601 (lundi = jour 1)
+        start_date = datetime.strptime(f'{annee}-W{semaine_num}-1', "%G-W%V-%u").date()
         end_date = start_date + timedelta(days=6)
-    
     elif periode_type == 'Mensuel' and form.cleaned_data.get('mois'):
         mois_num = int(form.cleaned_data['mois'])
         start_date = date(annee, mois_num, 1)
@@ -1028,14 +1167,31 @@ def calculate_date_range(periode_type, annee, form, today):
     
     return start_date, end_date
 
-def apply_filters(foyers, start_date, end_date, maladie, region):
-    # Applique les filtres sur les foyers
-    filters = {'date_rapportage__range': (start_date, end_date)}
-    if maladie:
-        filters['maladie'] = maladie
-    if region:
-        filters['region'] = region
-    return foyers.filter(**filters)
+
+def apply_filters(qs, *, start_date, end_date, maladie_id=None, region_id=None, departement_id=None):
+    """
+    Applique les filtres dynamiquement sur le queryset des foyers.
+    """
+    filters = {}
+    
+    # Filtre par plage de dates
+    if start_date and end_date:
+        filters['date_rapportage__range'] = (start_date, end_date)
+    
+    # Filtre par maladie
+    if maladie_id:
+        filters['maladie_id'] = maladie_id
+    
+    # Filtre par région
+    if region_id:
+        filters['region_id'] = region_id
+    
+    # Filtre par département
+    if departement_id:
+        filters['departement_id'] = departement_id
+    
+    return qs.filter(**filters)
+
 
 def generate_foyers_by_region_chart(foyers):
     # Génère un graphique du nombre de foyers par région
@@ -1052,51 +1208,43 @@ def generate_foyers_by_region_chart(foyers):
     return convert_plot_to_base64(fig)
 
 
-
 def generate_foyer_per_departement(foyers):
-    # Génère un graphique du nombre de foyers par maladie et par département
-    foyers_by_departement = foyers.values('departement', 'maladie').annotate(count=Count('id'))
-    
-    # Préparer les données pour le graphique
-    departement_names = [Departement.objects.get(id=foyer['departement']).Nom for foyer in foyers_by_departement]
-    maladie_names = [Maladie.objects.get(id=foyer['maladie']).Maladie for foyer in foyers_by_departement]
-    counts = [foyer['count'] for foyer in foyers_by_departement]
+    """
+    Génère un graphique du nombre de foyers par maladie et par département.
+    """
+    # Annoter le nombre de foyers par combinaison (Département, Maladie)
+    foyers_by_departement = foyers.values('departement__Nom', 'maladie__Maladie').annotate(count=Count('id'))
 
-    # Créer un DataFrame pour faciliter le traçage
-    data = pd.DataFrame({
-        'Département': departement_names,
-        'Maladie': maladie_names,
-        'Nombre de foyers': counts
-    })
+    # Créer un DataFrame directement
+    data = pd.DataFrame(list(foyers_by_departement))
+    data.columns = ['Département', 'Maladie', 'Nombre de foyers']
 
-    # Pivot the data to get a grouped bar chart format
-    pivot_data = data.pivot(index='Département', columns='Maladie', values='Nombre de foyers').fillna(0)
+    if data.empty:
+        return None
 
-    # Créer le graphique
+    # Sécuriser le pivot avec agrégation si doublons
+    pivot_data = data.pivot_table(index='Département', columns='Maladie', values='Nombre de foyers', aggfunc='sum', fill_value=0)
+
+    # Création du graphique
     fig, ax = plt.subplots(figsize=(10, 6))
-    
-    # Utiliser des couleurs différentes pour chaque maladie
+
     bars = pivot_data.plot(kind='bar', ax=ax, colormap='tab20', width=0.6)
 
     ax.set_xlabel("Département")
     ax.set_ylabel("")
     ax.set_title("Nombre de foyers par maladie et par département")
-    
-    # Supprimer l'axe Y
+
     ax.yaxis.set_visible(False)
-    
-    # Afficher les étiquettes de données sur les barres
-    for container in bars.containers:
-        bars.bar_label(container)
-    
-    # Diminuer l'espace entre les barres de deux départements distincts
     plt.xticks(rotation=45, ha='right')
     ax.set_xticks(range(len(pivot_data.index)))
     ax.set_xticklabels(pivot_data.index, rotation=45, ha='right')
-    
-    # Mettre la légende à l'intérieur du graphique en haut à droite avec un espace pour une bonne visibilité
+
     ax.legend(title='Maladie', loc='upper right', bbox_to_anchor=(1.1, 1))
-    
+
+    # Afficher les étiquettes de données
+    for container in bars.containers:
+        bars.bar_label(container)
+
     return convert_plot_to_base64(fig)
 
 def generate_maladie_summary_table(foyers):
@@ -1256,23 +1404,21 @@ def generate_foyers_by_region_donut_chart(foyers):
     return convert_plot_to_base64(fig)
 
 def generate_foyer_per_departement_stacked_area_chart(foyers):
-    # Génère un graphique en aires empilées du nombre de foyers par maladie et par département
-    foyers_by_departement = foyers.values('departement', 'maladie').annotate(count=Count('id'))
-    
-    # Préparer les données pour le graphique
-    departement_names = [Departement.objects.get(id=foyer['departement']).Nom for foyer in foyers_by_departement]
-    maladie_names = [Maladie.objects.get(id=foyer['maladie']).Maladie for foyer in foyers_by_departement]
-    counts = [foyer['count'] for foyer in foyers_by_departement]
+    """
+    Génère un graphique en aires empilées du nombre de foyers par maladie et par département.
+    """
+    # Compter les foyers par Département et Maladie
+    foyers_by_departement = foyers.values('departement__Nom', 'maladie__Maladie').annotate(count=Count('id'))
 
-    # Créer un DataFrame pour faciliter le traçage
-    data = pd.DataFrame({
-        'Département': departement_names,
-        'Maladie': maladie_names,
-        'Nombre de foyers': counts
-    })
+    # Créer un DataFrame
+    data = pd.DataFrame(list(foyers_by_departement))
+    data.columns = ['Département', 'Maladie', 'Nombre de foyers']
 
-    # Pivot the data to get a stacked area chart format
-    pivot_data = data.pivot(index='Département', columns='Maladie', values='Nombre de foyers').fillna(0)
+    if data.empty:
+        return None
+
+    # Pivot sécurisé (gère les doublons)
+    pivot_data = data.pivot_table(index='Département', columns='Maladie', values='Nombre de foyers', aggfunc='sum', fill_value=0)
 
     # Créer le graphique
     fig, ax = plt.subplots(figsize=(10, 6))
@@ -1282,9 +1428,8 @@ def generate_foyer_per_departement_stacked_area_chart(foyers):
     ax.set_ylabel("Nombre de foyers")
     ax.set_title("Nombre de foyers par maladie et par département")
     plt.xticks(rotation=45, ha='right')
-    
-    return convert_plot_to_base64(fig)
 
+    return convert_plot_to_base64(fig)
 
 def generate_foyers_by_region_radar_chart(foyers):
     # Génère un graphique en radar du nombre de foyers par région
@@ -1370,106 +1515,143 @@ def get_semester_dates(annee, semestre_num):
 
 ##################################export et map data
 @login_required
-@group_required('Administrateur Système', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance','Directeur de la Santé Animale')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires', 'Administrateur Régional','Administrateur Départemental','Animateur de la Surveillance','Directeur de la Santé Animale')
 def export_foyer_excel(request):
+    # 1) Portée session (région/département)
     region_session = request.session.get('region_id')
     departement_session = request.session.get('departement_id')
-    filtres = get_filtre_session(region_session, departement_session) if region_session or departement_session else Q()
-    
-    foyers = Foyer.objects.filter(filtres)
-    form = PeriodeRapportForm(request.POST or None, region_session=region_session)
+    filtres_session = get_filtre_session(region_session, departement_session) if (region_session or departement_session) else Q()
 
-    if request.method == 'POST' and form.is_valid():
+    # 2) Form en GET pour synchroniser carte + export
+    form = PeriodeRapportForm(request.GET or None, region_session=region_session)
+
+    # 3) Queryset initial borné par la session
+    qs = (Foyer.objects
+          .filter(filtres_session)
+          .select_related("espece","maladie","region","departement","commune","laboratoire","type_test_labo"))
+
+    # 4) Application des filtres du formulaire (si valides)
+    filtered_qs = qs
+    start_date = end_date = None
+
+    if form.is_valid():
         periode_type = form.cleaned_data['periode_type']
         annee = int(form.cleaned_data['annee'])
-        maladieSelectione = form.cleaned_data.get('maladie', 0)
-        regionSelectione = form.cleaned_data.get('region', 0)
+        maladie_obj = form.cleaned_data.get('maladie')
+        region_obj  = form.cleaned_data.get('region')
+
         today = date.today()
         start_date, end_date = calculate_date_range(periode_type, annee, form, today)
-        foyers = apply_filters(foyers, start_date, end_date, maladieSelectione, regionSelectione)
 
-        response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        response['Content-Disposition'] = 'attachment; filename=foyers.xlsx'
-        wb = Workbook()
-        ws = wb.active
-        ws.title = "Foyers"
+        filtered_qs = apply_filters(
+            filtered_qs,
+            start_date=start_date,
+            end_date=end_date,
+            maladie_id=(maladie_obj.id if maladie_obj else None),
+            region_id=(region_obj.id if region_obj else None),
+            departement_id=departement_session or None,
+        )
 
-        # En-têtes
-        columns = [
-            'ID', 'Date de Rapportage', 'Espèce', 'Maladie', 'Région', 'Département', 'Commune', 'Localité',
-            'Lieu de Suspicion', 'Nom du Lieu', 'Longitude', 'Latitude', 'Effectif Troupeau',
-            'Nb Sujets Malades', 'Nb Sujets Morts', 'Nb Cas Morsure Humains', 'Nb Cas Morsure Animaux',
-            'Mesures de Contrôle', 'Nb Sujets Traités', 'Nb Sujets Vaccinés', 'Nb Sujets en Quarantaine',
-            'Nb Sujets Abattus', 'Vaccinations Récentes', 'Maladie de Vaccination', 'Date de Vaccination',
-            'Nature Prélèvement', 'Prélèvement Envoyé', 'Date Envoi Prélèvement', 'Date Réception Prélèvement',
-            'Date Résultat', 'Résultat Labo', 'Laboratoire', 'Service Labo', 'Type de Test Labo',
-            'Nb Échantillons Reçus', 'Nb Échantillons Positifs', 'Nb Échantillons Inexploitables',
-            'Nb Échantillons Non conformes', 'Absence de Réactifs','Recommandations', 'Fichier Résultat', 'Chiffre KBT', 'ID Kobo'
-        ]
-        ws.append(columns)
+    # 5) Si export demandé => renvoyer le fichier basé sur filtered_qs
+    if request.GET.get('export') in ('1', 'xlsx', 'true'):
+        return _build_foyers_xlsx(filtered_qs)
 
-        for foyer in foyers:
-            ws.append([
-                foyer.id,
-                foyer.date_rapportage,
-                str(foyer.espece),
-                str(foyer.maladie),
-                str(foyer.region),
-                str(foyer.departement),
-                str(foyer.commune),
-                foyer.localite,
-                foyer.get_lieu_suspicion_display() if foyer.lieu_suspicion else '',
-                foyer.nom_lieu_suspicion,
-                foyer.longitude,
-                foyer.latitude,
-                foyer.effectif_troupeau,
-                foyer.nbre_sujets_malade,
-                foyer.nbre_sujets_morts,
-                foyer.nbre_des_cas_de_morsure_humains,
-                foyer.nbre_des_cas_de_morsure_animaux,
-                ', '.join(foyer.mesure_controle or []),
-                foyer.nbre_sujets_traites,
-                foyer.nbre_sujets_vaccines,
-                foyer.nbre_sujets_en_quarantaine,
-                foyer.nbre_sujets_abattus,
-                foyer.vaccinations_recentes,
-                str(foyer.maladie_vaccination) if foyer.maladie_vaccination else '',
-                foyer.date_vaccination,
-                ', '.join(foyer.nature_prelevement or []),
-                foyer.prelevement_envoye,
-                foyer.date_envoi_prelevement,
-                foyer.date_reception_prelevement,
-                foyer.date_resultat,
-                foyer.resultat_laboratoire,
-                str(foyer.laboratoire) if foyer.laboratoire else '',
-                foyer.get_service_labo_display() if foyer.service_labo else '',
-                str(foyer.type_test_labo) if foyer.type_test_labo else '',
-                foyer.nbre_echant_recu,
-                foyer.nbre_echant_positif,
-                foyer.nbre_echant_inexploitable,
-                foyer.nbre_echant_nonconforme,
-                'OUI' if foyer.absence_reactifs else 'NON',
-                foyer.recommandations,
-                foyer.fichier_resultat.url if foyer.fichier_resultat else '',
-                'OUI' if foyer.chiffre_kbt else 'NON',
-                foyer.idkobo
-            ])
-        
-        wb.save(response)
-        return response
-    
-    map_html = generer_carte_foyers(foyers)
-    return render(request, 'Foyer/export_foyer_maladies.html', {'form': form, 'map_html': map_html})
+    # 6) Sinon on affiche la carte générée avec le même filtered_qs
+    map_html = generer_carte_foyers(filtered_qs)
+    ctx = {
+        'form': form,
+        'map_html': map_html,
+        'start_date': start_date,
+        'end_date': end_date,
+    }
+    return render(request, 'Foyer/export_foyer_maladies.html', ctx)
+
+
+def _build_foyers_xlsx(queryset):
+    """Construit le fichier Excel à partir du queryset filtré."""
+    response = HttpResponse(
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = 'attachment; filename=foyers.xlsx'
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Foyers"
+
+    headers = [
+        'ID', 'Date de Rapportage', 'Espèce', 'Maladie', 'Région', 'Département', 'Commune', 'Localité',
+        'Lieu de Suspicion', 'Nom du Lieu', 'Longitude', 'Latitude', 'Effectif Troupeau',
+        'Nb Sujets Malades', 'Nb Sujets Morts', 'Nb Cas Morsure Humains', 'Nb Cas Morsure Animaux',
+        'Mesures de Contrôle', 'Nb Sujets Traités', 'Nb Sujets Vaccinés', 'Nb Sujets en Quarantaine',
+        'Nb Sujets Abattus', 'Vaccinations Récentes', 'Maladie de Vaccination', 'Date de Vaccination',
+        'Nature Prélèvement', 'Prélèvement Envoyé', 'Date Envoi Prélèvement', 'Date Réception Prélèvement',
+        'Date Résultat', 'Résultat Labo', 'Laboratoire', 'Service Labo', 'Type de Test Labo',
+        'Nb Échantillons Reçus', 'Nb Échantillons Positifs', 'Nb Échantillons Inexploitables',
+        'Nb Échantillons Non conformes', 'Absence de Réactifs', 'Recommandations',
+        'Fichier Résultat', 'Chiffre KBT', 'ID Kobo'
+    ]
+    ws.append(headers)
+
+    for f in queryset.iterator():
+        ws.append([
+            f.id,
+            getattr(f, 'date_rapportage', ''),
+            str(getattr(f, 'espece', '') or ''),
+            str(getattr(f, 'maladie', '') or ''),
+            str(getattr(f, 'region', '') or ''),
+            str(getattr(f, 'departement', '') or ''),
+            str(getattr(f, 'commune', '') or ''),
+            getattr(f, 'localite', '') or '',
+            f.get_lieu_suspicion_display() if getattr(f, 'lieu_suspicion', None) else '',
+            getattr(f, 'nom_lieu_suspicion', '') or '',
+            getattr(f, 'longitude', '') or '',
+            getattr(f, 'latitude', '') or '',
+            getattr(f, 'effectif_troupeau', 0) or 0,
+            getattr(f, 'nbre_sujets_malade', 0) or 0,
+            getattr(f, 'nbre_sujets_morts', 0) or 0,
+            getattr(f, 'nbre_des_cas_de_morsure_humains', 0) or 0,
+            getattr(f, 'nbre_des_cas_de_morsure_animaux', 0) or 0,
+            ', '.join(getattr(f, 'mesure_controle', []) or []),
+            getattr(f, 'nbre_sujets_traites', 0) or 0,
+            getattr(f, 'nbre_sujets_vaccines', 0) or 0,
+            getattr(f, 'nbre_sujets_en_quarantaine', 0) or 0,
+            getattr(f, 'nbre_sujets_abattus', 0) or 0,
+            getattr(f, 'vaccinations_recentes', '') or '',
+            str(getattr(f, 'maladie_vaccination', '') or ''),
+            getattr(f, 'date_vaccination', '') or '',
+            ', '.join(getattr(f, 'nature_prelevement', []) or []),
+            getattr(f, 'prelevement_envoye', '') or '',
+            getattr(f, 'date_envoi_prelevement', '') or '',
+            getattr(f, 'date_reception_prelevement', '') or '',
+            getattr(f, 'date_resultat', '') or '',
+            getattr(f, 'resultat_laboratoire', '') or '',
+            str(getattr(f, 'laboratoire', '') or ''),
+            f.get_service_labo_display() if getattr(f, 'service_labo', None) else '',
+            str(getattr(f, 'type_test_labo', '') or ''),
+            getattr(f, 'nbre_echant_recu', 0) or 0,
+            getattr(f, 'nbre_echant_positif', 0) or 0,
+            getattr(f, 'nbre_echant_inexploitable', 0) or 0,
+            getattr(f, 'nbre_echant_nonconforme', 0) or 0,
+            'OUI' if getattr(f, 'absence_reactifs', False) else 'NON',
+            getattr(f, 'recommandations', '') or '',
+            (f.fichier_resultat.url if getattr(f, 'fichier_resultat', None) else ''),
+            'OUI' if getattr(f, 'chiffre_kbt', False) else 'NON',
+            getattr(f, 'idkobo', '') or '',
+        ])
+
+    wb.save(response)
+    return response
+
 ############################################################################################
 # Map pour les foyers
 ############################################################################################
-import os
-import json
-from collections import defaultdict
-from folium import Map, Circle, Element, TileLayer, GeoJson
-import matplotlib.cm as cm
-import matplotlib.colors as mcolors
 def generer_carte_foyers(foyers_queryset):
+    from collections import defaultdict
+    import os, json
+    import matplotlib.cm as cm
+    import matplotlib.colors as mcolors
+    from folium import Map, TileLayer, GeoJson, Circle, Element
+
     foyers_par_maladie = defaultdict(list)
     coords = []
 
@@ -1479,38 +1661,39 @@ def generer_carte_foyers(foyers_queryset):
         if foyer.maladie:
             foyers_par_maladie[foyer.maladie.Maladie].append(foyer)
 
-    # ✅ Centrage automatique sur les foyers ou défaut Niger
+    # Centrage automatique
     if coords:
         moyenne_lat = sum(lat for lat, lon in coords) / len(coords)
         moyenne_lon = sum(lon for lat, lon in coords) / len(coords)
         m = Map(location=[moyenne_lat, moyenne_lon], zoom_start=6, control_scale=True)
     else:
-        m = Map(location=[17.6078, 8.0817], zoom_start=6, control_scale=True)
+        # Centrage Tchad (approx. N'Djamena)
+        m = Map(location=[12.1348, 15.0557], zoom_start=6, control_scale=True)
 
-    # ✅ Fond clair avec noms de villes
+    # Fond de carte clair
     TileLayer(
         tiles='https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
         attr='&copy; <a href="https://carto.com/">CartoDB</a>',
-        name='CartoDB Positron (Labels)',
+        name='CartoDB Positron',
         control=False
     ).add_to(m)
 
-    # ✅ Ajouter GeoJSON contour Niger
+    # Contour GeoJSON du Tchad
     countries_path = os.path.join('static', 'geo', 'countries.geojson')
     if os.path.exists(countries_path):
         with open(countries_path, 'r', encoding='utf-8') as f:
             geo_data = json.load(f)
 
-        niger_feature = next(
+        tchad_feature = next(
             (feature for feature in geo_data['features']
-             if feature['properties'].get('ADMIN') == 'Niger' or feature['properties'].get('name') == 'Niger'),
+             if feature['properties'].get('ADMIN') == 'Chad' or feature['properties'].get('name') == 'Chad'),
             None
         )
 
-        if niger_feature:
+        if tchad_feature:
             GeoJson(
-                niger_feature,
-                name='Niger',
+                tchad_feature,
+                name='Tchad',
                 style_function=lambda x: {
                     'fillColor': '#ffffff',
                     'color': '#000000',
@@ -1519,23 +1702,92 @@ def generer_carte_foyers(foyers_queryset):
                 }
             ).add_to(m)
 
-    # ✅ Couleurs par maladie
+    # Couleurs par maladie
     unique_maladies = list(foyers_par_maladie.keys())
     colormap = cm.get_cmap('tab20', len(unique_maladies))
-    maladie_colors = {
-        maladie: mcolors.to_hex(colormap(i)) for i, maladie in enumerate(unique_maladies)
-    }
+    maladie_colors = {maladie: mcolors.to_hex(colormap(i)) for i, maladie in enumerate(unique_maladies)}
 
-    # ✅ Légende HTML
-    legend_html = '<div style="position: fixed; bottom: 300px; left: 50px; width: 230px; background-color: white; z-index:9999; font-size:14px; border:2px solid grey; padding: 10px;">'
-    legend_html += '<b>Légende des Maladies</b><br>'
+    # Légende
+    legend_html = '''
+    <style>
+        #custom-legend {
+            width: 100%;
+            background-color: #ffffff;
+            border-top: 1px solid #ccc;
+            padding: 10px 20px;
+            font-size: 13px;
+            z-index: 9999;
+            position: relative;
+            margin: 0 auto;
+            box-shadow: 0 -2px 6px rgba(0,0,0,0.1);
+            max-height: 160px;
+            overflow-y: auto;
+        }
+        #custom-legend .legend-title {
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        #custom-legend .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 6px 20px;
+        }
+        #custom-legend .item {
+            display: flex;
+            align-items: center;
+        }
+        #custom-legend .item span.color {
+            width: 14px;
+            height: 14px;
+            display: inline-block;
+            margin-right: 6px;
+            border-radius: 2px;
+        }
+    </style>
+    <div id="custom-legend">
+        <div class="legend-title">Légende des Maladies</div>
+        <div class="grid">
+    '''
     for maladie, color in maladie_colors.items():
-        nombre_foyers = len(foyers_par_maladie[maladie])
-        legend_html += f'<i style="background:{color};width:16px;height:16px;display:inline-block;margin-right:5px;"></i> {maladie} ({nombre_foyers})<br>'
-    legend_html += '</div>'
+        count = len(foyers_par_maladie[maladie])
+        legend_html += f'''
+            <div class="item">
+                <span class="color" style="background:{color};"></span>
+                <span>{maladie} ({count})</span>
+            </div>
+        '''
+    legend_html += '''
+        </div>
+    </div>
+    '''
     m.get_root().html.add_child(Element(legend_html))
 
-    # ✅ Cercles foyers avec rayon amélioré
+    # Style global
+    m.get_root().html.add_child(Element("""
+    <style>
+        body .content-scroll {
+            overflow-y: hidden !important;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            overflow-x: hidden !important;
+            overflow-y: auto;
+        }
+        #map {
+            height: calc(100vh - 180px) !important;
+            width: 100vw !important;
+            margin: 0 !important;
+        }
+        .folium-map {
+            height: 100% !important;
+        }
+    </style>
+    """))
+
+    # Cercles des foyers
     for maladie, foyers_list in foyers_par_maladie.items():
         for foyer in foyers_list:
             if foyer.latitude and foyer.longitude:
@@ -1555,6 +1807,8 @@ def generer_carte_foyers(foyers_queryset):
                 ).add_to(m)
 
     return m._repr_html_()
+
+
 
 ################################################################################
 ################Calcul des indicateurs sur les delais###########################

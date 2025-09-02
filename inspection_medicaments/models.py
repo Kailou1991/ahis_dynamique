@@ -8,6 +8,11 @@ class AgentInspecteur(models.Model):
     fonction = models.CharField(max_length=255)
     service = models.CharField(max_length=255)
     telephone = models.CharField(max_length=20)
+    created_date = models.DateTimeField(auto_now_add=True)
+    updated_date = models.DateTimeField(auto_now=True)
+    deleted_date = models.DateTimeField(null=True, blank=True)
+    chiffre_kbt = models.BooleanField(default=False)
+    idkobo = models.CharField(max_length=255, blank=True, null=True)
 
     def __str__(self):
         return self.nom
@@ -24,6 +29,11 @@ class StructureVente(models.Model):
     region = models.ForeignKey(Region, on_delete=models.SET_NULL, null=True)
     departement = models.ForeignKey(Departement, on_delete=models.SET_NULL, null=True)
     commune = models.ForeignKey(Commune, on_delete=models.SET_NULL, null=True)
+    created_date = models.DateTimeField(auto_now_add=True)
+    updated_date = models.DateTimeField(auto_now=True)
+    deleted_date = models.DateTimeField(null=True, blank=True)
+    chiffre_kbt = models.BooleanField(default=False)
+    idkobo = models.CharField(max_length=255, blank=True, null=True)
 
     def __str__(self):
         return self.nom
@@ -34,6 +44,11 @@ class InspectionEtablissement(models.Model):
     agent = models.ForeignKey(AgentInspecteur, on_delete=models.SET_NULL, null=True)
     structure = models.ForeignKey(StructureVente, on_delete=models.CASCADE)
     observations_generales = models.TextField(blank=True)
+    created_date = models.DateTimeField(auto_now_add=True)
+    updated_date = models.DateTimeField(auto_now=True)
+    deleted_date = models.DateTimeField(null=True, blank=True)
+    chiffre_kbt = models.BooleanField(default=False)
+    idkobo = models.CharField(max_length=255, blank=True, null=True)
 
     def __str__(self):
         return f"Inspection du {self.date} - {self.structure.nom}"
@@ -50,6 +65,11 @@ class ControleDocumentaireDetaillant(models.Model):
     observations_registres = models.TextField(blank=True)
     enseigne = models.CharField(max_length=10, choices=[('oui', 'Oui'), ('non', 'Non')])
     observations_enseigne = models.TextField(blank=True)
+    created_date = models.DateTimeField(auto_now_add=True)
+    updated_date = models.DateTimeField(auto_now=True)
+    deleted_date = models.DateTimeField(null=True, blank=True)
+    chiffre_kbt = models.BooleanField(default=False)
+    idkobo = models.CharField(max_length=255, blank=True, null=True)
 
 
 class VerificationPhysiqueProduits(models.Model):
@@ -63,6 +83,11 @@ class VerificationPhysiqueProduits(models.Model):
     date_ouverture = models.DateField(null=True, blank=True)
     contenant = models.TextField(blank=True)
     conditionnement = models.TextField(blank=True)
+    created_date = models.DateTimeField(auto_now_add=True)
+    updated_date = models.DateTimeField(auto_now=True)
+    deleted_date = models.DateTimeField(null=True, blank=True)
+    chiffre_kbt = models.BooleanField(default=False)
+    idkobo = models.CharField(max_length=255, blank=True, null=True)
 
 
 class ConditionsDelivrance(models.Model):
@@ -71,6 +96,11 @@ class ConditionsDelivrance(models.Model):
     observations_vente = models.TextField(blank=True)
     au_detail = models.CharField(max_length=10, choices=[('oui', 'Oui'), ('non', 'Non')])
     observations_detail = models.TextField(blank=True)
+    created_date = models.DateTimeField(auto_now_add=True)
+    updated_date = models.DateTimeField(auto_now=True)
+    deleted_date = models.DateTimeField(null=True, blank=True)
+    chiffre_kbt = models.BooleanField(default=False)
+    idkobo = models.CharField(max_length=255, blank=True, null=True)
 
 
 class GestionDechetsBiomedicaux(models.Model):
@@ -84,6 +114,11 @@ class GestionDechetsBiomedicaux(models.Model):
     ])
     autre_type = models.TextField(blank=True)
     observations = models.TextField(blank=True)
+    created_date = models.DateTimeField(auto_now_add=True)
+    updated_date = models.DateTimeField(auto_now=True)
+    deleted_date = models.DateTimeField(null=True, blank=True)
+    chiffre_kbt = models.BooleanField(default=False)
+    idkobo = models.CharField(max_length=255, blank=True, null=True)
 
 
 class DescriptionLocaux(models.Model):
@@ -97,6 +132,11 @@ class DescriptionLocaux(models.Model):
     vehicule_transport = models.CharField(max_length=10, choices=[('existente', 'Existente'), ('absente', 'Absente')])
     rayonnage = models.CharField(max_length=10, choices=[('existentes', 'Existentes')])
     observations = models.TextField(blank=True)
+    created_date = models.DateTimeField(auto_now_add=True)
+    updated_date = models.DateTimeField(auto_now=True)
+    deleted_date = models.DateTimeField(null=True, blank=True)
+    chiffre_kbt = models.BooleanField(default=False)
+    idkobo = models.CharField(max_length=255, blank=True, null=True)
 
 
 class OperationsDistribution(models.Model):
@@ -106,3 +146,8 @@ class OperationsDistribution(models.Model):
     enregistrement_automatique = models.CharField(max_length=20, choices=[('fait', 'Fait'), ('non_pas_fait', 'Non fait')])
     respect_transport = models.CharField(max_length=10, choices=[('oui', 'Oui'), ('non', 'Non')])
     observations = models.TextField(blank=True)
+    created_date = models.DateTimeField(auto_now_add=True)
+    updated_date = models.DateTimeField(auto_now=True)
+    deleted_date = models.DateTimeField(null=True, blank=True)
+    chiffre_kbt = models.BooleanField(default=False)
+    idkobo = models.CharField(max_length=255, blank=True, null=True)

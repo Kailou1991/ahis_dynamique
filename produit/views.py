@@ -39,14 +39,14 @@ import folium
 
 
 @login_required
-@group_required('Administrateur Système','Gestionnaire des Médicaments')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires','Gestionnaire des Médicaments')
 def produit_list(request):
     produits = Enregistrement.objects.all()
   
     return render(request, 'produit/list.html', {'produits': produits})
 
 @login_required
-@group_required('Administrateur Système','Gestionnaire des Médicaments')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires','Gestionnaire des Médicaments')
 def produit_detail(request, pk):
     produit = get_object_or_404(Enregistrement, pk=pk)
 
@@ -114,14 +114,14 @@ def produit_delete(request, pk):
 
 
 @login_required
-@group_required('Administrateur Système','Gestionnaire des Médicaments')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires','Gestionnaire des Médicaments')
 def produitVet_list(request):
     produits = Produit.objects.all()
   
     return render(request, 'produit/produit_list.html', {'produits': produits})
 
 @login_required
-@group_required('Administrateur Système','Gestionnaire des Médicaments','Directeur de la Santé Animale')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires','Gestionnaire des Médicaments','Directeur de la Santé Animale')
 def produitVet_detail(request, pk):
     produit = get_object_or_404(Produit, pk=pk)
 
@@ -177,7 +177,7 @@ def produitVet_delete(request, pk):
 
 
 @login_required
-@group_required('Administrateur Système','Gestionnaire des Médicaments','Directeur de la Santé Animale')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires','Gestionnaire des Médicaments','Directeur de la Santé Animale')
 def export_produitsVet_excel(request):
     # Créer un classeur Excel
     workbook = openpyxl.Workbook()
@@ -218,7 +218,7 @@ def export_produitsVet_excel(request):
 
 ##################Fonctions particulieres##############
 @login_required
-@group_required('Administrateur Système','Gestionnaire des Médicaments','Directeur de la Santé Animale')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires','Gestionnaire des Médicaments','Directeur de la Santé Animale')
 def get_produit_details(request, produit_id):
     produit = get_object_or_404(Produit, id=produit_id)
     data = {
@@ -322,7 +322,7 @@ def add_structure_export(request):
 
 #######################################Fonctions dashborad################
 @login_required
-@group_required('Administrateur Système','Gestionnaire des Médicaments','Directeur de la Santé Animale')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires','Gestionnaire des Médicaments','Directeur de la Santé Animale')
 def dashboard_produit(request):
     from django.db.models.functions import TruncMonth
     import pandas as pd
@@ -477,7 +477,7 @@ def dashboard_produit(request):
 ##########################excel##################################
 
 @login_required
-@group_required('Administrateur Système','Gestionnaire des Médicaments','Directeur de la Santé Animale')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires','Gestionnaire des Médicaments','Directeur de la Santé Animale')
 def export_enregistrements_excel(request):
     # Récupérer les années disponibles
     annees_dotation = Enregistrement.objects.annotate(annee=ExtractYear('date_dotation')).values_list('annee', flat=True).distinct()

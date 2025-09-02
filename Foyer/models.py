@@ -13,6 +13,12 @@ class Foyer(models.Model):
     VACCINATION_CHOICES = [('OUI', 'Oui'), ('NON', 'Non')]
     RESULTAT_LABO_CHOICES = [('OUI', 'Oui'), ('NON', 'Non')]
 
+    RESULTAT_TRI_CHOICES = [
+        ('positif', 'Positif'),
+        ('negatif', 'Négatif'),
+        ('douteux', 'Douteux'),
+    ]
+
     LIEU_SUSPICION_CHOICES = [
         ('abattoir', 'Abattoir'),
         ('aire_abattage', 'Aire d\'abattage'),
@@ -72,7 +78,9 @@ class Foyer(models.Model):
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
-    date_rapportage = models.DateField()
+    date_signalement = models.DateField(null=True, blank=True, help_text="Date à laquelle le foyer a été signalé")
+
+    date_rapportage = models.DateField(null=True)
     espece = models.ForeignKey(Espece, on_delete=models.CASCADE)
     maladie = models.ForeignKey(Maladie, on_delete=models.CASCADE)
     region = models.ForeignKey(Region, on_delete=models.CASCADE)
@@ -101,15 +109,20 @@ class Foyer(models.Model):
 
     nature_prelevement = models.CharField(choices=NATURE_PRELEVEMENT_CHOICES)
     nbre_echant_recu = models.IntegerField(null=True, blank=True)
-    nbre_echant_positif = models.IntegerField(null=True, blank=True)
+    #nbre_echant_positif = models.IntegerField(null=True, blank=True)
     nbre_echant_inexploitable = models.IntegerField(null=True, blank=True)
-    nbre_echant_nonconforme = models.IntegerField(null=True, blank=True)
+    #nbre_echant_nonconforme = models.IntegerField(null=True, blank=True)
 
     prelevement_envoye = models.CharField(max_length=3, choices=RESULTAT_LABO_CHOICES, default='NON')
     resultat_laboratoire = models.CharField(max_length=3, choices=RESULTAT_LABO_CHOICES, default='NON')
     date_envoi_prelevement = models.DateField(null=True, blank=True)
     date_reception_prelevement = models.DateField(null=True, blank=True)
     date_resultat = models.DateField(null=True, blank=True)
+     # NOUVELLES modalités
+    resultat_analyse = models.CharField(
+        max_length=8, choices=RESULTAT_TRI_CHOICES, null=True, blank=True,
+        help_text="Positif / Négatif / Douteux"
+    )
     laboratoire = models.ForeignKey(Laboratoire, blank=True, null=True, on_delete=models.CASCADE)
     type_test_labo = models.ForeignKey(TypeTestLabo, blank=True, null=True, on_delete=models.CASCADE)
     service_labo = models.CharField(max_length=50, choices=SERVICE_LABO_CHOICES, null=True, blank=True)
@@ -118,6 +131,11 @@ class Foyer(models.Model):
     fichier_resultat = models.FileField(upload_to='resultats_labo/', null=True, blank=True)
     chiffre_kbt = models.BooleanField(default=False)
     idkobo = models.CharField(max_length=255, blank=True, null=True)
+    notification_envoyee = models.BooleanField(
+        default=False,
+        help_text="Indique si la notification e-mail a déjà été envoyée."
+    )
 
     def __str__(self):
         return f"Foyer - {self.localite} ({self.date_rapportage})"
+    

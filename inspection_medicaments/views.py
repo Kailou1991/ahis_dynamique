@@ -15,6 +15,8 @@ from io import BytesIO
 import base64
 import pandas as pd
 from django.http import HttpResponse
+from django.contrib.auth import authenticate, login as auth_login
+from django.contrib.auth.decorators import login_required
 
 
 
@@ -65,6 +67,8 @@ def generate_base64_plot(x, y, kind='bar', title='', xlabel='', ylabel=''):
     return 'data:image/png;base64,' + base64.b64encode(buffer.getvalue()).decode('utf-8')
 
 
+
+@login_required
 def dashboard_inspections(request):
     form = InspectionFilterForm(request.GET or None)
     inspections = InspectionEtablissement.objects.select_related('structure')
@@ -165,6 +169,8 @@ def dashboard_inspections(request):
     return render(request, 'inspectionMedicaments/dashboard.html', context)
 
 
+
+@login_required
 def export_inspections_excel(request):
     inspections = InspectionEtablissement.objects.select_related(
         'structure__region', 'structure__departement', 'structure__commune', 'agent'

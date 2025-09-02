@@ -26,10 +26,10 @@
             </select>
         </div>
         <div class="col-md-2">
-            <button type="submit" class="btn btn-primary w-100">🔍 Appliquer les filtres</button>
+            <button type="submit" class="btn btn-success">🔍 Filtrer</button>
         </div>
         <div class="col-md-2">
-            <a href="{% url 'export_infrastructures_csv' %}?etat={{ selected_etat }}&annee={{ selected_annee }}" class="btn btn-outline-success w-100">📥 Exporter CSV</a>
+            <a href="{% url 'export_infrastructures_csv' %}?etat={{ selected_etat }}&annee={{ selected_annee }}" class="btn btn-warning">📥 Exporter CSV</a>
         </div>
     </form>
 </br>

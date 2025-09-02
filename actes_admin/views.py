@@ -150,6 +150,64 @@ def soumettre_demande(request):
 
     return render(request, 'actes/soumettre_demande.html', {'form': form})
 
+#################Public sommission
+
+
+
+
+
+def soumettre_demande_public(request):
+    if request.method == 'POST':
+        form = DemandeActeForm(request.POST)
+        files = request.FILES.getlist('justificatifs')
+
+        if 'reload' in request.POST:
+            return render(request, 'actes/soumettre_demande.html', {'form': form})
+
+        if form.is_valid() and request.POST.get('valider') == 'soumettre':
+            demande = form.save(commit=False)
+            demande.save()
+
+            for f in files:
+                Justificatif.objects.create(demande=demande, nom=f.name, fichier=f)
+
+            suivi = SuiviDemande.objects.create(
+                demande=demande,
+                niveau="departemental",
+                statut="en_cours"
+            )
+
+            cc_depart = EmailNotification.objects.filter(
+                niveau="departemental",
+                departement=demande.departement,
+                actif=True
+            ).values_list('email', flat=True)
+
+            envoyer_email_confirmation(
+                nom_complet=f"{demande.nom} {demande.prenom}",
+                email=demande.email,
+                acte_nom=demande.acte.nom,
+                date_operation=suivi.date_action,
+                niveau=suivi.niveau,
+                statut=suivi.statut,
+                demande=demande,
+                cc_list=list(cc_depart)
+            )
+
+            return render(request, 'actes/public_soumission.html', {
+                'form': DemandeActeForm(),
+                'confirmation': "✅ Votre demande a été soumise avec succès. Vous recevrez des notifications par e-mail à chaque étape du traitement."
+            })
+        else:
+            return render(request, 'actes/public_soumission.html', {
+                'form': form,
+                'erreur': "❌ Erreur dans le formulaire. Veuillez corriger les champs en rouge."
+            })
+    else:
+        form = DemandeActeForm()
+
+    return render(request, 'actes/public_soumission.html', {'form': form})
+
 
 @login_required
 def uploader_document_final(request, demande_id):
@@ -173,7 +231,7 @@ def uploader_document_final(request, demande_id):
 
 from django.contrib.auth.models import User
 @login_required
-@group_required('Administrateur Système',  'Directeur de la Santé Animale', 'Agent de suivi de demande','Administrateur Régional','Administrateur Départemental')
+@group_required('Administrateur Système', 'Directeur Générale des services vétérinaires', 'Directeur de la Santé Animale', 'Agent de suivi de demande','Administrateur Régional','Administrateur Départemental')
 def liste_demandes(request):
     statut_filtre = request.GET.get('statut')
     departement_id = request.session.get('departement_id')
@@ -299,7 +357,7 @@ def envoyer_email_affectation_usager(demande, agent):
     EmailMessage(subject, message, from_email, [demande.email]).send(fail_silently=True)
 
 @login_required
-@group_required('Administrateur Système',  'Directeur de la Santé Animale')
+@group_required('Administrateur Système', 'Directeur Générale des services vétérinaires', 'Directeur de la Santé Animale')
 
 def affecter_demande(request, pk):
     demande = get_object_or_404(DemandeActe, pk=pk)
@@ -334,7 +392,7 @@ def affecter_demande(request, pk):
 
 
 @login_required
-@group_required('Administrateur Système',  'Directeur de la Santé Animale', 'Agent de suivi de demande','Administrateur Régional','Administrateur Départemental')
+@group_required('Administrateur Système', 'Directeur Générale des services vétérinaires', 'Directeur de la Santé Animale', 'Agent de suivi de demande','Administrateur Régional','Administrateur Départemental')
 def details_acte(request, pk):
     demande = get_object_or_404(DemandeActe, id=pk)
 
@@ -366,7 +424,7 @@ def details_acte(request, pk):
 
 
 @login_required
-@group_required('Administrateur Système',  'Directeur de la Santé Animale','Agent de suivi de demande')
+@group_required('Administrateur Système','Directeur Générale des services vétérinaires',  'Directeur de la Santé Animale','Agent de suivi de demande')
 def relancer_niveau(request, pk, niveau):
     demande = get_object_or_404(DemandeActe, id=pk)
 
@@ -462,6 +520,8 @@ def envoyer_notification_niveau(demande, niveau):
         ).send(fail_silently=True)
 
 @login_required
+@group_required('Administrateur Système', 'Directeur Générale des services vétérinaires', 'Directeur de la Santé Animale', 'Agent de suivi de demande','Administrateur Régional','Administrateur Départemental')
+
 def suivi_et_traitement_demande(request, pk):
     demande = get_object_or_404(DemandeActe, id=pk)
     suivi_actuel = demande.suivis.order_by('-date_action').first()
@@ -542,6 +602,8 @@ def suivi_et_traitement_demande(request, pk):
 
 
 @login_required
+@group_required('Administrateur Système', 'Directeur Générale des services vétérinaires', 'Directeur de la Santé Animale', 'Agent de suivi de demande','Administrateur Régional','Administrateur Départemental')
+
 def tableau_de_bord(request):
     today = now().date()
     first_day_of_month = today.replace(day=1)

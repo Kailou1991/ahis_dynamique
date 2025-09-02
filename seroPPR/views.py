@@ -14,7 +14,9 @@ import base64
 from io import BytesIO
 from django.shortcuts import redirect
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 
+@login_required
 def upload_excel(request):
     tableau = []
     message = None

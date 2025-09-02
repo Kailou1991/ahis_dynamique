@@ -1,5 +1,7 @@
 <!DOCTYPE html>
 {% load static %}
+{% load lims_perms %}
+
 <html>
     <head>
         <meta charset="UTF-8">
@@ -16,9 +18,12 @@
         <meta name="theme-color" content="#00695c">
     
         <!-- CSS -->
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+        onerror="this.onerror=null;this.href='{% static 'css/bootstrap.min.css' %}';">
+  
         <link href="{% static 'css/dataTables.css' %}" rel="stylesheet" type="text/css" />
-        <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet" type="text/css" />
-        <link href="{% static 'css/font-awesome.min.css' %}" rel="stylesheet" type="text/css" />
+         <link href="{% static 'css/font-awesome.min.css' %}" rel="stylesheet" type="text/css" />
         <link href="{% static 'css/ionicons.min.css' %}" rel="stylesheet" type="text/css" />
         <link href="{% static 'css/morris/morris.css' %}" rel="stylesheet" type="text/css" />
         <link href="{% static 'css/jvectormap/jquery-jvectormap-1.2.2.css' %}" rel="stylesheet" type="text/css" />
@@ -31,26 +36,32 @@
     
     
     <body class="skin-aqua">
-        <!-- header logo: style can be found in header.less -->
-        <header class="header">
-            <a href="#" class="logo">
-                <img src="{% static 'img/logo_ahis.png' %}" alt="AHIS Logo" style="max-height: 60px;">
-            </a>
+        <header class="header bg-white shadow-sm py-2 px-4 d-flex justify-content-between align-items-center">
+            <!-- Logo AHIS à gauche -->
+            <div class="d-flex align-items-center">
+                <a href="#" class="me-3">
+                    <img src="{% static 'img/logo_ahis.png' %}" alt="AHIS Logo" style="max-height: 50px;">
+                </a>
+            </div>
+        
+            <!-- Drapeau du Niger au centre -->
+            <div class="text-center flex-grow-1">
+                <img src="{% static 'img/drapeau.jpg' %}" alt="Drapeau du Sénégal" style="height: 30px;">
+                <div class="fw-bold text-uppercase text-dark small mt-1">République du Sénégal</div>
+            </div>
+        
+            <!-- Déconnexion + utilisateur à droite -->
             {% if user.is_authenticated %}
-            <!-- Header Navbar: style can be found in header.less -->
-            <nav class="navbar navbar-static-top" role="navigation">
-                
-                <div class="pull-right" style="width:fit-content">
-                
-                    
-                    <a href="{% url 'logout' %}" class="btn btn-ahis" style="font-size: large;">
-                        Déconnexion
-                    </a>
-                    
-            
-        </div>
-            </nav>
+            <div class="text-end">
+               <div class="small text-muted">{{ user.first_name }} {{ user.last_name }}</div>
+
+                <a href="{% url 'logout' %}" class="btn btn-outline-danger d-flex align-items-center gap-2 mt-1">
+                    <i class="fas fa-sign-out-alt"></i> <span>Se déconnecter</span>
+                </a>
+            </div>
+           
         </header>
+        
         <div class="wrapper row-offcanvas row-offcanvas-left">
             <!-- Left side column. contains the logo and sidebar -->
             <aside class="left-side sidebar-offcanvas">
@@ -60,70 +71,74 @@
                     <div class="user-panel">
                         <div class="pull-left image">
                            </div>
-                        <div class="pull-left info">
-                            <p>Profil: {{ user.username }}/{{ user.groups.all|first }}</p>
-
-                            <a href="#"><i class="fa fa-circle text-success"></i> Online</a>
-                        </div>
+                       
                     </div>
-                    <!-- search form -->
-                    <form action="#" method="get" class="sidebar-form">
-                        <div class="input-group">
-                            <input type="text" name="q" class="form-control" placeholder="Search..."/>
-                            <span class="input-group-btn">
-                                <button type='submit' name='seach' id='search-btn' class="btn btn-flat"><i class="fa fa-search"></i></button>
-                            </span>
-                        </div>
-                    </form>
-                    <!-- /.search form -->
+   
+
+          <ul class="sidebar-menu">
+  
+
                     <!-- sidebar menu: : style can be found in sidebar.less -->
                     <ul class="sidebar-menu">
-                        <li class="treeview">
-                            <a href="{% url 'system_admin' %}">
-                                Tableau de bord
-                            </a>
-                            
-                        </li>
+                        
+                        
                         {% with user.groups.all|first as first_group %}
-                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Superviseur de Campagne' or first_group.name == 'Directeur de la Santé Animale' %}
+                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Superviseur de Campagne' or first_group.name == 'Directeur de la Santé Animale' or first_group.name == 'Directeur Générale des services vétérinaires' %}
      
                         <li class="treeview">
-                            <a href="{% url 'list_chiffre_vaccination' %}">
+                            <a href="{% url 'vaccination_sn:stats' %}">
                                 <i class="fa fa-laptop"></i>
-                                <span>Gestion des vaccinations</span>
+                                <span>Vaccinations</span>
                                 <i class="fa fa-angle-left pull-right"></i>
                             </a>
                             <ul class="treeview-menu">
                       
-                                <li><a href="{% url 'liste_campagnes' %}"><i class="fa fa-angle-double-right"></i>Campagnes</a></li>
-                                <li><a href="{% url 'objectif_vaccination_list' %}"><i class="fa fa-angle-double-right"></i> Objectifs</a></li>
-                                <li><a href="{% url 'list_chiffre_vaccination' %}"><i class="fa fa-angle-double-right"></i> Chiffres</a></li>
-                                 <li><a href="{% url 'tableau_de_bord' %}"><i class="fa fa-angle-double-right"></i>Statistiques</a></li>
-                                 <li><a href="{% url 'vaccination_export' %}"><i class="fa fa-angle-double-right"></i> Exportations de données</a></li>
+                                 <li><a href="{% url 'objectif_sn:stats_objectifs' %}"><i class="fa fa-angle-double-right"></i> Objectifs</a></li>
                                
+                                {% with user.groups.all|first as first_group %}
+                                 {% if first_group.name == 'Administrateur Système' or first_group.name == 'Superviseur de Campagne' or first_group.name == 'Directeur de la Santé Animale' or first_group.name == 'Directeur Générale des services vétérinaires' %}
+     
+                                 <li><a href="{% url 'dotation_list' %}"><i class="fa fa-angle-double-right"></i>Dotation matériel</a></li>
+                                <li><a href="{% url 'dose_list' %}"><i class="fa fa-angle-double-right"></i>Dotation vaccin</a></li>
+                               {% endif %}
+                               {% endwith %}
+                                <li><a href="{% url 'vaccination_sn:stats' %}"><i class="fa fa-angle-double-right"></i>Effectif vacciné</a></li>
+                                 <li><a href="{% url 'vaccination_sn:vaccination_dashboard' %}"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
+                                
+                                 {% with user.groups.all|first as first_group %}
+                                 {% if first_group.name == 'Administrateur Système' or first_group.name == 'Superviseur de Campagne' or first_group.name == 'Directeur de la Santé Animale' or first_group.name == 'Directeur Générale des services vétérinaires' %}
+     
+                                 <li><a href="{% url 'vaccination_sn:rapport_camvac' %}"><i class="fa fa-angle-double-right"></i> Rapport de vaccination</a></li>
+                               {% endif %}
+                               {% endwith %}
                             </ul>
                         </li>
                         {% endif %}
                         {% endwith %}
                         
                         {% with user.groups.all|first as first_group %}
-                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Animateur de la Surveillance' or first_group.name == 'Directeur de la Santé Animale' %}
+                        {% if  first_group.name == "Directeur de laboratoire" or first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Animateur de la Surveillance' or first_group.name == 'Directeur de la Santé Animale' or first_group.name == 'Directeur Générale des services vétérinaires' %}
      
                         <li class="treeview">
                             <a href="#">
-                                <i class="fa fa-edit"></i> <span>Surveillance des Maladies</span>
+                                <i class="fa fa-edit"></i> <span>Surveillance</span>
                                 <i class="fa fa-angle-left pull-right"></i>
                             </a>
                             <ul class="treeview-menu">
                                 
-                                <li><a href="{% url 'foyer_list' %}"><i class="fa fa-angle-double-right"></i>Enregistrement des foyers</a></li>
-                                <li><a href="{% url 'bulletin' %}"><i class="fa fa-angle-double-right"></i>Bulletin sanitaire</a></li>
+                                <li><a href="{% url 'surveillance_sn:stats_surveillance' %}"><i class="fa fa-angle-double-right"></i>Foyers</a></li>
+                                <li><a href="{% url 'surveillance_sn:bulletin_surveillance' %}"><i class="fa fa-angle-double-right"></i>Bulletin épidémiologique</a></li>
                                
-                                <li><a href="{% url 'dashboardFoyer' %}"><i class="fa fa-angle-double-right"></i>Statistiques des maladies</a></li>
-                                <li><a href="{% url 'export_foyer_excel' %}"><i class="fa fa-angle-double-right"></i>Exportation données</a></li>
+                                <li><a href="{% url 'surveillance_sn:dashboard_surveillance' %}"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
+                                <li><a href="{% url 'surveillance_sn:surv_export' %}"><i class="fa fa-angle-double-right"></i>Exportation des données</a></li>
                             </ul>
                         </li>
-                        
+                        {% endif %}
+                        {% endwith %}
+
+                        {% with user.groups.all|first as first_group %}
+                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Animateur de la Surveillance' or first_group.name == 'Directeur de la Santé Animale' or first_group.name == 'Directeur Générale des services vétérinaires' or first_group.name == 'Superviseur de Campagne' %}
+     
                         
                         <li class="treeview">
                             <a href="#">
@@ -139,6 +154,12 @@
                                 <li><a href="#"><i class="fa fa-angle-double-right"></i>Cartographie des résultats</a></li>
                             </ul>
                         </li>
+                        {% endif %}
+                        {% endwith %}
+                        {% with user.groups.all|first as first_group %}
+                         {% if first_group.name != "Services vétérinaires au port" and first_group.name != "Services vétérinaires à l'aéroport" and first_group.name != "Réceptioniste" and first_group.name != "Analyste" %}
+
+                        
 
                         <li class="treeview">
                             <a href="#">
@@ -170,11 +191,11 @@
                         </li>
                         {% endif %}
                         {% endwith %}
-                       
-                        {% with user.groups.all|first as first_group %}
-                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Gestionnaire des Médicaments' %}
-                    
-                          <li class="treeview">
+
+                         {% with user.groups.all|first as first_group %}
+                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Santé publique' %}
+     
+                       <li class="treeview">
                             <a href="#">
                                 <i class="fa fa-ambulance"></i> <span>Santé publique</span>
                                 <i class="fa fa-angle-left pull-right"></i>
@@ -198,13 +219,13 @@
                         {% endif %}
                         {% endwith %}
 
+                       
                         {% with user.groups.all|first as first_group %}
-                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Agent de suivi de demande' or first_group.name == 'Directeur de la Santé Animale' %}
-     
-                                 
+                         {% if first_group.name != "Directeur de laboratoire" and first_group.name != "Analyste" and first_group.name != "Réceptioniste" %}
+      
                         <li class="treeview">
                             <a href="#">
-                                <i class="fa fa-folder"></i> <span>Actes administratifs</span>
+                                <i class="fa fa-laptop"></i> <span>Actes administratifs</span>
                                 <i class="fa fa-angle-left pull-right"></i>
                             </a>
                             
@@ -214,10 +235,16 @@
                              <li><a href="{% url 'tableau_de_bord_actes' %}"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
                                </ul>
                         </li>
+                         {% endif %}
+                        {% endwith %}
+
+                        {% with user.groups.all|first as first_group %}
+                        {% if first_group.name == 'Administrateur Système' or  first_group.name == 'Gestionnaire des Médicaments' %}
+     
                         
                         <li class="treeview">
                             <a href="#">
-                                <i class="fa fa-laptop"></i> <span>Produits Vétérinaires</span>
+                                <i class="fa fa-laptop"></i> <span>Pharm.Medecine</span>
                                 <i class="fa fa-angle-left pull-right"></i>
                             </a>
                             <ul class="treeview-menu">
@@ -232,8 +259,10 @@
                         </li>
                         {% endif %}
                         {% endwith %}
+
+
                         {% with user.groups.all|first as first_group %}
-                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Administrateur Régional' or first_group.name == 'Administrateur Départemental' or first_group.name == 'Directeur de la Santé Animale' %}
+                        {% if first_group.name == 'Administrateur Système' or first_group.name == 'Directeur de la Santé Animale' or first_group.name == 'Directeur Générale des services vétérinaires' or first_group.name == 'Superviseur de Campagne' %}
      
                          <li class="treeview">
                             <a href="#">
@@ -246,44 +275,119 @@
                                 <li><a href="{% url 'deplacementanimaux_dashbord' %}"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
                             </ul>
                         </li>
-                        
-                        
-                        
-                    
                         {% endif %}
                         {% endwith %}
 
                         {% with user.groups.all|first as first_group %}
-                        {% if first_group.name == 'RH admin' or first_group.name == 'Administrateur Système' %}
-                        
+                        {% if first_group.name == "Gestionnaire des Médicaments" or first_group.name == "Santé publique" or first_group.name == "Administrateur Système" or first_group.name == "Directeur de la Santé Animale" or  first_group.name == "Directeur Générale des services vétérinaires" or first_group.name == "Services vétérinaires à l'aéroport" %}
 
                         <li class="treeview">
                            <a href="#">
-                               <i class="fa fa-edit"></i> <span>Gestions RH</span>
+                               <i class="fa fa-edit"></i> <span>SV AIBD</span>
                                <i class="fa fa-angle-left pull-right"></i>
                            </a>
                            <ul class="treeview-menu">
-                            <li><a href="{% url 'liste_employes' %}"><i class="fa fa-angle-double-right"></i>Gestion Carriéres</a></li>
-                            <li><a href="{% url 'liste_conges' %}"><i class="fa fa-angle-double-right"></i>Gestion absences</a></li>
-                            <li><a href="{% url 'tableau_de_bord_personnel' %}"><i class="fa fa-angle-double-right"></i>Situation Globale</a></li>
-                            <li class="treeview">
-                                <a href="#"><i class="fa fa-angle-double-right"></i>Situation spécifique<i class="fa fa-angle-left pull-right"></i></a>
-                                <ul class="treeview-menu">
-                                    <li><a href="{% url 'tableau_de_bord_central' %}"><i class="fa fa-angle-double-right"></i>Centrale</a></li>
-                                    <li><a href="{% url 'tableau_de_bord_regional' %}"><i class="fa fa-angle-double-right"></i>Régionale</a></li>
-                                    
-                                    
-                                  </ul>
-                            </li>
-                            <li><a href="{% url 'export_enregistrements_excel' %}"><i class="fa fa-angle-double-right"></i>Exportation de données</a></li>
-                        </ul>
+                             <li><a href="#"><i class="fa fa-angle-double-right"></i>Rapports</a></li>
+                           
+                            <li><a href="{% url 'dashboard_aibd' %}"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
+                              </ul>
+                       </li>
+                       {% endif %}
+                       {% endwith %}
+
+
+                       {% with user.groups.all|first as first_group %}
+                        {% if first_group.name == "Gestionnaire des Médicaments" or first_group.name == "Santé publique" or first_group.name == 'Administrateur Système' or first_group.name == 'Directeur de la Santé Animale' or first_group.name == 'Directeur Générale des services vétérinaires' or first_group.name == 'Services vétérinaires au port' %}
+     
+
+                        <li class="treeview">
+                           <a href="#">
+                               <i class="fa fa-edit"></i> <span>SV au port</span>
+                               <i class="fa fa-angle-left pull-right"></i>
+                           </a>
+                           <ul class="treeview-menu">
+                             <li><a href="#"><i class="fa fa-angle-double-right"></i>Rapports</a></li>
+                           
+                            <li><a href="#"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
+                              </ul>
                        </li>
                        {% endif %}
                        {% endwith %}
                       
 
+                        {% with user.groups.all|first as first_group %}
+                        {% if first_group.name == 'Administrateur Système' or  first_group.name == 'Gestionnaire des Médicaments' or  first_group.name == 'Santé publique' or first_group.name == 'Directeur de la Santé Animale' or first_group.name == 'Directeur Générale des services vétérinaires' %}
+                                
+                       <li class="treeview">
+                            <a href="#">
+                                <i class="fa fa-arrow-circle-o-right"></i> <span>Controle Facture(PIF)</span>
+                                <i class="fa fa-angle-left pull-right"></i>
+                            </a>
+                            <ul class="treeview-menu">
+                                {% with user.groups.all|first as first_group %}
+                                {% if first_group.name == 'Administrateur Système'   or  first_group.name == 'Gestionnaire des Médicaments' or  first_group.name == 'Santé publique' %}
+                                   
+                                <li><a href="{% url 'liste_factures' %}"><i class="fa fa-angle-double-right"></i>Enregistrement des factures</a></li>
+                            {% endif %}
+                           {% endwith %}
+                                {% with user.groups.all|first as first_group %}
+                                {% if first_group.name == 'Administrateur Système' or first_group.name == 'Services vétérinaires au port' or first_group.name == "Services vétérinaires à l'aéroport"   %}
+     
+                                <li><a href="{% url 'liste_factures_non_controlees' %}"><i class="fa fa-angle-double-right"></i>Controle PIF</a></li>
+                            {% endif %}
+                           {% endwith %}
+                           
+                                <li><a href="{% url 'tableau_bord_pif' %}"><i class="fa fa-angle-double-right"></i>Tableau de bord</a></li>
+                                
+                                
+                                  </ul>
+                                
+                        </li>  
+                         {% endif %}
+                           {% endwith %}
                        
-                        <li class="treeview">
+                        
+                         
+        {% with user.groups.all|first as first_group %}
+         {% if first_group.name == 'Administrateur Système' or first_group.name == 'Réceptioniste' or first_group.name == "Directeur de laboratoire" or first_group.name == "Analyste"    %}
+     
+
+        <li class="treeview">
+        <a href="#">
+            <i class="fa fa-ambulance"></i>  <!-- icône générale LIMS -->
+            <span>Gestion des analyses </span>
+            <i class="fa fa-angle-left pull-right"></i>
+        </a>
+        <ul class="treeview-menu">
+
+           
+            <li class="{% if request.resolver_match.url_name in 'vlims_demandes_list demande_create' %}active{% endif %}">
+                <a href="{% url 'lims:vlims_demandes_list' %}">
+                <i class="fa fa-inbox"></i> Reception/Analyse éch.
+                </a>
+            </li>
+
+            <li class="{% if request.resolver_match.url_name in 'vlims_demandes_list demande_create' %}active{% endif %}">
+                <a href="{% url 'lims:lims_dashboard' %}">
+                <i class="fa fa-inbox"></i>Tableau de bord
+                </a>
+            </li>
+            <li class="{% if request.resolver_match.url_name in 'vlims_demandes_list demande_create' %}active{% endif %}">
+                <a href="{% url 'lims:rapport_periodique' %}">
+                <i class="fa fa-inbox"></i>Rapport Périodique
+                </a>
+            </li>
+           
+
+            
+        </ul>
+        </li>
+        {% endif %}
+        {% endwith %}
+                            
+             
+              
+              <li class="treeview">
                             <a href="#">
                                 <i class="fa fa-folder"></i> <span>Gestion des documents</span>
                                 <i class="fa fa-angle-left pull-right"></i>
@@ -292,26 +396,26 @@
                                 <li><a href="{% url 'document_list' %}"><i class="fa fa-angle-double-right"></i>Enregistrement</a></li>
                                   </ul>
                                 
-                        </li>  
+                        </li> 
+                        
                     </ul>
                     
                 </section>
                 <!-- /.sidebar -->
             </aside>
-            
-            {% else%}
-            
-            <a href="{% url 'centre_aide_documents' %}" style="display: flex; align-items: center; color: red; margin-top: 2%; font-size: 16px;">
-                <i class="fa fa-question-circle text-info me-2"></i>
-                <span class="fw-semibold">Centre d’aide (FAQ)</span>
-            </a>
-            
+
                    
                     {% endif %}
 
-            {% block content %}
-            
-            {% endblock %}
+                    <main class="flex-grow-1" style="margin-left: 20%;">
+                        <div class="container-fluid py-4">
+                          <div class="mx-auto content-scroll" style="max-width: 1140px;">
+                            {% block content %}
+                            {% endblock %}
+                          </div>
+                        </div>
+                      </main>
+                      
 
         <!-- jQuery 2.0.2 -->
          </div><!-- ./wrapper -->
@@ -377,7 +481,25 @@
     });
 </script>
     </body>
-    <style>
+<style>
+
+.sidebar-menu a {
+    text-decoration: none !important;
+    font-weight: 500;
+    font-size: 15px;
+    color: #343a40;
+}
+.sidebar-menu a:hover {
+    color: #007c91;
+    background-color: #f1f1f1;
+    border-radius: 4px;
+    padding-left: 5px;
+}
+.sidebar-menu .treeview > a {
+    font-weight: bold;
+    font-size: 16px;
+    color: #212529;
+}
         .error {
     color: red;
     font-size: 0.9em;
@@ -415,6 +537,27 @@
         font-weight: bold;
     }
     
+    .content-scroll {
+    padding: 1rem;
+    width: 100%;
+    max-width: 1140px;
+    margin: 0 auto;
+
+    /* Scroll horizontal uniquement si nécessaire */
+    overflow-x: auto;
+
+    /* Scroll vertical uniquement si nécessaire */
+    
+
+    /* Ne pas forcer de hauteur inutilement */
+    max-height: none;
+
+    /* Amélioration responsive sur grands écrans */
+    box-sizing: border-box;
+}
+
+
+
 
     </style>
     
